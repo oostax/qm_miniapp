@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { marzbanAPI, User } from '@/lib/api';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,7 @@ export function UsersList() {
   const [currentPage, setCurrentPage] = useState(0);
   const [limit] = useState(10);
 
-  const fetchUsers = useCallback(async (page: number = 0) => {
+  const fetchUsers = async (page: number = 0) => {
     setLoading(true);
     try {
       const result = await marzbanAPI.getUsers(page * limit, limit);
@@ -31,11 +31,11 @@ export function UsersList() {
     } finally {
       setLoading(false);
     }
-  }, [limit]);
+  };
 
   useEffect(() => {
     fetchUsers(currentPage);
-  }, [currentPage, fetchUsers]);
+  }, [currentPage]);
 
   const handleRefresh = () => {
     fetchUsers(currentPage);

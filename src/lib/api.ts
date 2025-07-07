@@ -9,7 +9,7 @@ export interface User {
   proxies: {
     [key: string]: {
       enabled: boolean;
-      settings: Record<string, unknown>;
+      settings: any;
     };
   };
   inbounds: Record<string, string[]>;
@@ -25,7 +25,7 @@ export interface User {
 
 export interface UserCreate {
   username: string;
-  proxies?: Record<string, Record<string, unknown>>;
+  proxies?: Record<string, any>;
   inbounds?: Record<string, string[]>;
   expire?: number | null;
   data_limit?: number | null;
@@ -33,7 +33,7 @@ export interface UserCreate {
 }
 
 export interface UserModify {
-  proxies?: Record<string, Record<string, unknown>>;
+  proxies?: Record<string, any>;
   inbounds?: Record<string, string[]>;
   expire?: number | null;
   data_limit?: number | null;
@@ -93,7 +93,7 @@ export interface Inbound {
   tls: string;
   port: number;
   address: string;
-  settings: Record<string, unknown>;
+  settings: any;
 }
 
 // Класс для работы с API

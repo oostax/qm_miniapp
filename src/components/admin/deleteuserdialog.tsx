@@ -1,84 +1,62 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import { useApp } from '@/lib/context';
-import { Loader2 } from 'lucide-react';
+import { marzbanAPI } from '@/lib/api';
 
 interface DeleteUserDialogProps {
   isOpen: boolean;
   userId: string;
-  username: string;
+  username: string | undefined;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
-export function DeleteUserDialog({
-  isOpen,
-  userId,
-  username,
-  onClose,
-  onSuccess,
-}: DeleteUserDialogProps) {
-  const { api } = useApp();
-  const [isDeleting, setIsDeleting] = useState(false);
+export function DeleteUserDialog({ isOpen, userId, username, onClose, onSuccess }: DeleteUserDialogProps) {
+  const [deleting, setDeleting] = useState<boolean>(false);
 
+  // Обработка удаления пользователя
   const handleDelete = async () => {
+    if (!userId) return;
+    
+    setDeleting(true);
     try {
-      setIsDeleting(true);
-      await api.deleteUser(userId);
-      toast.success(`Пользователь ${username} успешно удален`);
-      onSuccess();
+      const success = await marzbanAPI.deleteUser(userId);
+      if (success) {
+        toast.success('Пользователь успешно удален');
+        if (onSuccess) onSuccess();
+        onClose();
+      } else {
+        toast.error('Не удалось удалить пользователя');
+      }
     } catch (error) {
       console.error('Ошибка при удалении пользователя:', error);
-      toast.error('Не удалось удалить пользователя. Пожалуйста, попробуйте снова.');
+      toast.error('Произошла ошибка при удалении пользователя');
     } finally {
-      setIsDeleting(false);
-      onClose();
+      setDeleting(false);
     }
   };
 
   return (
-    <AlertDialog open={isOpen} onOpenChange={onClose}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Вы уверены?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Вы собираетесь удалить пользователя <strong>{username}</strong>. Это действие нельзя отменить.
-            Все данные пользователя, включая подписки и статистику использования, будут удалены.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Отмена</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={(e) => {
-              e.preventDefault();
-              handleDelete();
-            }}
-            disabled={isDeleting}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-          >
-            {isDeleting ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Удаление...
-              </>
-            ) : (
-              'Удалить'
-            )}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Удаление пользователя</DialogTitle>
+          <DialogDescription>
+            Вы действительно хотите удалить пользователя <strong>{username || userId}</strong>?
+            Это действие нельзя отменить.
+          </DialogDescription>
+        </DialogHeader>
+        
+        <DialogFooter className="mt-4">
+          <Button variant="outline" onClick={onClose}>Отмена</Button>
+          <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
+            {deleting ? 'Удаление...' : 'Удалить'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

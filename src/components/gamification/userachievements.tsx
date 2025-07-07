@@ -60,8 +60,8 @@ export function UserAchievements() {
   useEffect(() => {
     if (currentUser) {
       // В реальном приложении здесь будет запрос к API для получения достижений
-      const dataUsage = currentUser.data_usage || 0;
-      // const dataLimit = currentUser.data_limit || Infinity; // Закомментировано, так как не используется
+      const dataUsage = currentUser.used_traffic || 0;
+      const dataLimit = currentUser.data_limit || Infinity;
       
       // Вычисляем уровень пользователя на основе использованного трафика
       const calculatedLevel = Math.max(1, Math.floor(Math.log10(dataUsage / 1024 / 1024) / 2));

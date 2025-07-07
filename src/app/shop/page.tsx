@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 
 export default function ShopPage() {
-  const { } = useApp(); // Убрал неиспользуемую переменную isAuthenticated
+  const { isAuthenticated } = useApp();
   const router = useRouter();
 
   return (

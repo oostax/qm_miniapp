@@ -10,22 +10,22 @@ import { CalendarDays, Download, Upload, Award, Clock, CheckCircle2 } from 'luci
 import { formatBytes, formatDate, getDaysLeft } from '@/lib/utils';
 
 export function UserDetails() {
-  const { currentUser: user, isAuthenticated } = useApp();
+  const { currentUser, isAuthenticated } = useApp();
 
-  if (!isAuthenticated || !user) {
+  if (!isAuthenticated || !currentUser) {
     return null;
   }
 
-  const dataUsagePercent = user.data_limit ? (user.used_traffic / user.data_limit) * 100 : 0;
-  const daysLeft = user.expire ? getDaysLeft(user.expire) : 0;
+  const dataUsagePercent = currentUser.data_limit ? (currentUser.used_traffic / currentUser.data_limit) * 100 : 0;
+  const daysLeft = currentUser.expire ? getDaysLeft(currentUser.expire) : 0;
   const isExpired = daysLeft <= 0;
-  const isDataLimitReached = user.data_limit && user.used_traffic >= user.data_limit;
+  const isDataLimitReached = currentUser.data_limit && currentUser.used_traffic >= currentUser.data_limit;
   const isActive = !isExpired && !isDataLimitReached;
 
   // Пример достижений пользователя
   const achievements = [
     { id: 1, name: 'Первое подключение', description: 'Успешно настроили VPN', completed: true, icon: <CheckCircle2 className="h-4 w-4" /> },
-    { id: 2, name: 'Постоянный клиент', description: 'Используете VPN более 30 дней', completed: user.created_at && ((new Date().getTime() - new Date(user.created_at).getTime()) / (1000 * 3600 * 24) > 30), icon: <Award className="h-4 w-4" /> },
+    { id: 2, name: 'Постоянный клиент', description: 'Используете VPN более 30 дней', completed: currentUser.created_at && ((new Date().getTime() - new Date(currentUser.created_at).getTime()) / (1000 * 3600 * 24) > 30), icon: <Award className="h-4 w-4" /> },
     { id: 3, name: 'Эксперт безопасности', description: 'Подключили все свои устройства', completed: false, icon: <CheckCircle2 className="h-4 w-4" /> },
   ];
 
@@ -35,11 +35,11 @@ export function UserDetails() {
         <CardHeader className="pb-3">
           <div className="flex items-center space-x-4">
             <Avatar className="h-12 w-12">
-              <AvatarImage src={`https://api.dicebear.com/7.x/initials/svg?seed=${user.username}`} alt={user.username} />
-              <AvatarFallback>{user.username.substring(0, 2).toUpperCase()}</AvatarFallback>
+              <AvatarImage src={`https://api.dicebear.com/7.x/initials/svg?seed=${currentUser.username}`} alt={currentUser.username} />
+              <AvatarFallback>{currentUser.username.substring(0, 2).toUpperCase()}</AvatarFallback>
             </Avatar>
             <div>
-              <CardTitle>{user.username}</CardTitle>
+              <CardTitle>{currentUser.username}</CardTitle>
               <CardDescription>
                 {isActive ? (
                   <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-400 dark:border-green-800">
@@ -55,11 +55,11 @@ export function UserDetails() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          {user.subscription_id && (
+          {currentUser.subscription_id && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">Тариф</span>
-                <span className="text-sm font-semibold">{user.subscription_name || 'Стандартный'}</span>
+                <span className="text-sm font-semibold">{currentUser.subscription_name || 'Стандартный'}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">Статус</span>
@@ -75,19 +75,19 @@ export function UserDetails() {
               <span className="text-sm font-medium">Дата регистрации</span>
               <div className="flex items-center">
                 <CalendarDays className="mr-1 h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-sm">{user.created_at ? formatDate(user.created_at) : 'Н/Д'}</span>
+                <span className="text-sm">{currentUser.created_at ? formatDate(new Date(currentUser.created_at)) : 'Н/Д'}</span>
               </div>
             </div>
           </div>
 
-          {user.expire && (
+          {currentUser.expire && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">Срок действия</span>
                 <div className="flex items-center">
                   <Clock className="mr-1 h-3.5 w-3.5 text-muted-foreground" />
                   <span className="text-sm">
-                    {isExpired ? 'Истек' : `${daysLeft} дн. осталось`} ({formatDate(user.expire)})
+                    {isExpired ? 'Истек' : `${daysLeft} дн. осталось`} ({formatDate(new Date(currentUser.expire))})
                   </span>
                 </div>
               </div>
@@ -97,23 +97,23 @@ export function UserDetails() {
             </div>
           )}
 
-          {user.data_limit > 0 && (
+          {currentUser.data_limit > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">Использовано трафика</span>
                 <span className="text-sm">
-                  {formatBytes(user.used_traffic)} / {formatBytes(user.data_limit)}
+                  {formatBytes(currentUser.used_traffic)} / {formatBytes(currentUser.data_limit)}
                 </span>
               </div>
               <Progress value={dataUsagePercent} className="h-2" />
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <div className="flex items-center">
                   <Download className="mr-1 h-3 w-3" />
-                  {formatBytes(user.used_download)}
+                  {formatBytes(currentUser.used_download)}
                 </div>
                 <div className="flex items-center">
                   <Upload className="mr-1 h-3 w-3" />
-                  {formatBytes(user.used_upload)}
+                  {formatBytes(currentUser.used_upload)}
                 </div>
               </div>
             </div>

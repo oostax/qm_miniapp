@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -28,7 +28,7 @@ export function UserDetails({ userId, onRefresh }: UserDetailsProps) {
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
 
   // Загрузка данных пользователя
-  const fetchUserData = useCallback(async () => {
+  const fetchUserData = async () => {
     try {
       setIsLoading(true);
       const userData = await api.getUser(userId);
@@ -39,7 +39,7 @@ export function UserDetails({ userId, onRefresh }: UserDetailsProps) {
     } finally {
       setIsLoading(false);
     }
-  }, [api, userId]);
+  };
 
   useEffect(() => {
     if (userId) {

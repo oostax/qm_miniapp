@@ -1,83 +1,61 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import { useApp } from '@/lib/context';
-import { Loader2 } from 'lucide-react';
+import { marzbanAPI } from '@/lib/api';
 
 interface ResetUserDataDialogProps {
   isOpen: boolean;
   userId: string;
-  username: string;
+  username: string | undefined;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
-export function ResetUserDataDialog({
-  isOpen,
-  userId,
-  username,
-  onClose,
-  onSuccess,
-}: ResetUserDataDialogProps) {
-  const { api } = useApp();
-  const [isResetting, setIsResetting] = useState(false);
+export function ResetUserDataDialog({ isOpen, userId, username, onClose, onSuccess }: ResetUserDataDialogProps) {
+  const [resetting, setResetting] = useState<boolean>(false);
 
+  // Обработка сброса счетчика трафика
   const handleReset = async () => {
+    if (!userId) return;
+    
+    setResetting(true);
     try {
-      setIsResetting(true);
-      await api.resetUserDataUsage(userId);
-      toast.success(`Данные использования для пользователя ${username} успешно сброшены`);
-      onSuccess();
+      const success = await marzbanAPI.resetUserDataUsage(userId);
+      if (success) {
+        toast.success('Счетчик трафика успешно сброшен');
+        if (onSuccess) onSuccess();
+        onClose();
+      } else {
+        toast.error('Не удалось сбросить счетчик трафика');
+      }
     } catch (error) {
-      console.error('Ошибка при сбросе данных использования:', error);
-      toast.error('Не удалось сбросить данные использования. Пожалуйста, попробуйте снова.');
+      console.error('Ошибка при сбросе счетчика трафика:', error);
+      toast.error('Произошла ошибка при сбросе счетчика трафика');
     } finally {
-      setIsResetting(false);
-      onClose();
+      setResetting(false);
     }
   };
 
   return (
-    <AlertDialog open={isOpen} onOpenChange={onClose}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Сбросить данные использования</AlertDialogTitle>
-          <AlertDialogDescription>
-            Вы собираетесь сбросить данные использования для пользователя <strong>{username}</strong>.
-            Это действие обнулит счетчики использованного трафика.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isResetting}>Отмена</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={(e) => {
-              e.preventDefault();
-              handleReset();
-            }}
-            disabled={isResetting}
-          >
-            {isResetting ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Сброс...
-              </>
-            ) : (
-              'Сбросить'
-            )}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Сброс счетчика трафика</DialogTitle>
+          <DialogDescription>
+            Вы действительно хотите сбросить счетчик использованного трафика для пользователя <strong>{username || userId}</strong>?
+          </DialogDescription>
+        </DialogHeader>
+        
+        <DialogFooter className="mt-4">
+          <Button variant="outline" onClick={onClose}>Отмена</Button>
+          <Button onClick={handleReset} disabled={resetting}>
+            {resetting ? 'Сброс...' : 'Сбросить'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

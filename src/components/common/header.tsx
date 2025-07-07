@@ -9,7 +9,7 @@ import { useEffect } from 'react';
 
 export function Header() {
   const pathname = usePathname();
-  const { } = useApp(); // Используем контекст без извлечения неиспользуемых переменных
+  const { currentUser, isAdmin } = useApp();
   const webApp = useTelegramWebApp();
 
   // Определение заголовка на основе текущего пути

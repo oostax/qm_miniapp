@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { marzbanAPI, User, SystemStats } from './api';
 import { useTelegramUser, TelegramUser } from './telegram';
 import { toast } from 'sonner';
@@ -119,7 +119,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   // Обновление данных пользователя
-  const refreshUserData = useCallback(async () => {
+  const refreshUserData = async () => {
     if (!isAuthenticated || isAdmin) return;
 
     try {
@@ -131,10 +131,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       console.error('Error refreshing user data:', error);
       toast.error('Ошибка при обновлении данных пользователя');
     }
-  }, [isAuthenticated, isAdmin, telegramUser]);
+  };
 
   // Обновление системной статистики
-  const refreshSystemStats = useCallback(async () => {
+  const refreshSystemStats = async () => {
     if (!isAuthenticated || !isAdmin) return;
 
     try {
@@ -144,7 +144,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       console.error('Error refreshing system stats:', error);
       toast.error('Ошибка при обновлении системной статистики');
     }
-  }, [isAuthenticated, isAdmin]);
+  };
 
   const value = {
     isAuthenticated,

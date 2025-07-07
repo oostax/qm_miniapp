@@ -1,82 +1,53 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Settings } from 'lucide-react';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { useTheme } from 'next-themes';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 export function SettingsDialog() {
+  const [isOpen, setIsOpen] = useState(false);
   const { theme, setTheme } = useTheme();
-  const [isDarkMode, setIsDarkMode] = useState(theme === 'dark');
-  const [isNotificationsEnabled, setIsNotificationsEnabled] = useState(true);
-
-  const handleThemeChange = (checked: boolean) => {
-    setIsDarkMode(checked);
-    setTheme(checked ? 'dark' : 'light');
-  };
 
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="icon">
-          <Settings className="h-[1.2rem] w-[1.2rem]" />
-          <span className="sr-only">Настройки</span>
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>Настройки</DialogTitle>
-          <DialogDescription>
-            Настройте приложение под свои предпочтения.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="dark-mode">Темная тема</Label>
-              <div className="text-sm text-muted-foreground">
-                Переключение между светлой и темной темой.
-              </div>
-            </div>
-            <Switch
-              id="dark-mode"
-              checked={isDarkMode}
-              onCheckedChange={handleThemeChange}
-            />
-          </div>
+    <>
+      <Button variant="ghost" size="icon" onClick={() => setIsOpen(true)}>
+        <Settings className="h-5 w-5" />
+      </Button>
+
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Настройки</DialogTitle>
+          </DialogHeader>
           
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label htmlFor="notifications">Уведомления</Label>
-              <div className="text-sm text-muted-foreground">
-                Получать уведомления о статусе подписки и важных событиях.
-              </div>
+          <div className="space-y-6">
+            <div className="space-y-2">
+              <h3 className="text-lg font-medium">Тема оформления</h3>
+              
+              <RadioGroup value={theme} onValueChange={setTheme} className="space-y-2">
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="light" id="theme-light" />
+                  <Label htmlFor="theme-light">Светлая</Label>
+                </div>
+                
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="dark" id="theme-dark" />
+                  <Label htmlFor="theme-dark">Темная</Label>
+                </div>
+                
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="system" id="theme-system" />
+                  <Label htmlFor="theme-system">Системная</Label>
+                </div>
+              </RadioGroup>
             </div>
-            <Switch
-              id="notifications"
-              checked={isNotificationsEnabled}
-              onCheckedChange={setIsNotificationsEnabled}
-            />
           </div>
-          
-          <div className="space-y-2">
-            <h4 className="text-sm font-medium">О приложении</h4>
-            <p className="text-sm text-muted-foreground">
-              QMVPN Mini App v1.0.0
-            </p>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

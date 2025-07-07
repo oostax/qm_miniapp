@@ -1,237 +1,223 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Laptop, Smartphone, Monitor, HelpCircle } from 'lucide-react';
-
-interface InstructionStep {
-  title: string;
-  description: string;
-  image?: string;
-}
-
-interface DeviceInstructions {
-  title: string;
-  description: string;
-  steps: InstructionStep[];
-}
-
-const instructions: Record<string, DeviceInstructions> = {
-  android: {
-    title: 'Настройка на Android',
-    description: 'Пошаговая инструкция по настройке VPN на устройствах Android',
-    steps: [
-      {
-        title: 'Шаг 1: Установите приложение',
-        description: 'Скачайте и установите приложение V2rayNG из Google Play Store или с нашего сайта.',
-      },
-      {
-        title: 'Шаг 2: Импортируйте конфигурацию',
-        description: 'Откройте приложение V2rayNG и нажмите на кнопку "+" в правом верхнем углу. Выберите "Импорт конфигурации из буфера обмена" или "Сканировать QR-код".',
-      },
-      {
-        title: 'Шаг 3: Вставьте ссылку подписки',
-        description: 'Вставьте ссылку подписки, которую вы скопировали из личного кабинета, или отсканируйте QR-код.',
-      },
-      {
-        title: 'Шаг 4: Подключитесь к VPN',
-        description: 'Выберите сервер из списка и нажмите на кнопку подключения в нижней части экрана.',
-      },
-      {
-        title: 'Шаг 5: Проверьте подключение',
-        description: 'Убедитесь, что подключение установлено. В верхней части экрана должен появиться значок VPN.',
-      },
-    ],
-  },
-  ios: {
-    title: 'Настройка на iOS',
-    description: 'Пошаговая инструкция по настройке VPN на устройствах iPhone и iPad',
-    steps: [
-      {
-        title: 'Шаг 1: Установите приложение',
-        description: 'Скачайте и установите приложение Shadowrocket из App Store.',
-      },
-      {
-        title: 'Шаг 2: Импортируйте конфигурацию',
-        description: 'Откройте приложение Shadowrocket. Перейдите в раздел "Конфигурация" и нажмите на кнопку "+" в правом верхнем углу.',
-      },
-      {
-        title: 'Шаг 3: Добавьте ссылку подписки',
-        description: 'Вставьте ссылку подписки, которую вы скопировали из личного кабинета, и нажмите "Готово".',
-      },
-      {
-        title: 'Шаг 4: Подключитесь к VPN',
-        description: 'Вернитесь на главный экран приложения, выберите сервер и нажмите на переключатель для подключения.',
-      },
-      {
-        title: 'Шаг 5: Разрешите подключение',
-        description: 'При первом подключении iOS запросит разрешение на установку VPN-профиля. Нажмите "Разрешить".',
-      },
-    ],
-  },
-  windows: {
-    title: 'Настройка на Windows',
-    description: 'Пошаговая инструкция по настройке VPN на компьютерах с Windows',
-    steps: [
-      {
-        title: 'Шаг 1: Скачайте клиент',
-        description: 'Скачайте и установите клиент V2rayN с нашего сайта или с GitHub.',
-      },
-      {
-        title: 'Шаг 2: Запустите программу',
-        description: 'Запустите V2rayN. Программа будет отображаться в системном трее (в правом нижнем углу экрана).',
-      },
-      {
-        title: 'Шаг 3: Импортируйте конфигурацию',
-        description: 'Щелкните правой кнопкой мыши по иконке V2rayN в системном трее и выберите "Импорт из буфера обмена" > "Импортировать URL подписки из буфера обмена".',
-      },
-      {
-        title: 'Шаг 4: Обновите подписку',
-        description: 'Щелкните правой кнопкой мыши по иконке V2rayN и выберите "Обновить подписку". Дождитесь завершения обновления.',
-      },
-      {
-        title: 'Шаг 5: Подключитесь к VPN',
-        description: 'Выберите сервер из списка, щелкните правой кнопкой мыши по иконке V2rayN и выберите "Системный прокси" > "Глобальный режим".',
-      },
-    ],
-  },
-  macos: {
-    title: 'Настройка на macOS',
-    description: 'Пошаговая инструкция по настройке VPN на компьютерах Mac',
-    steps: [
-      {
-        title: 'Шаг 1: Установите клиент',
-        description: 'Скачайте и установите клиент V2rayU с нашего сайта или с GitHub.',
-      },
-      {
-        title: 'Шаг 2: Запустите программу',
-        description: 'Запустите V2rayU. Программа будет отображаться в строке меню (в верхней части экрана).',
-      },
-      {
-        title: 'Шаг 3: Импортируйте конфигурацию',
-        description: 'Нажмите на иконку V2rayU в строке меню и выберите "Импорт конфигурации" > "Импорт из буфера обмена".',
-      },
-      {
-        title: 'Шаг 4: Обновите подписку',
-        description: 'Нажмите на иконку V2rayU и выберите "Серверы" > "Обновить подписку". Дождитесь завершения обновления.',
-      },
-      {
-        title: 'Шаг 5: Подключитесь к VPN',
-        description: 'Выберите сервер из списка, нажмите на иконку V2rayU и выберите "Включить V2Ray". Статус должен измениться на "V2Ray: Запущен".',
-      },
-    ],
-  },
-  other: {
-    title: 'Другие устройства',
-    description: 'Инструкции по настройке VPN на других устройствах',
-    steps: [
-      {
-        title: 'Linux',
-        description: 'Для Linux рекомендуем использовать клиент Qv2ray. Подробные инструкции доступны в нашей базе знаний.',
-      },
-      {
-        title: 'Роутеры',
-        description: 'Для настройки VPN на роутерах с прошивкой OpenWrt используйте пакет v2ray. Подробные инструкции доступны в нашей базе знаний.',
-      },
-      {
-        title: 'Smart TV',
-        description: 'Для Smart TV на базе Android используйте приложение V2rayNG из Google Play Store. Для других моделей настройте VPN на уровне роутера.',
-      },
-      {
-        title: 'Игровые консоли',
-        description: 'Для PlayStation, Xbox и других консолей рекомендуется настраивать VPN на уровне роутера.',
-      },
-      {
-        title: 'Нужна помощь?',
-        description: 'Если у вас возникли трудности с настройкой VPN, обратитесь в нашу службу поддержки через Telegram или электронную почту.',
-      },
-    ],
-  },
-};
+import { Laptop, Smartphone, Monitor, Copy, Check } from 'lucide-react';
 
 export function SetupInstructions() {
-  const [activeDevice, setActiveDevice] = useState<string>('android');
+  const [activeTab, setActiveTab] = useState('windows');
+  const [copied, setCopied] = useState<string | null>(null);
+
+  // Функция для копирования текста в буфер обмена
+  const copyToClipboard = (text: string, id: string) => {
+    navigator.clipboard.writeText(text);
+    setCopied(id);
+    setTimeout(() => setCopied(null), 2000);
+  };
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Инструкции по настройке</CardTitle>
-        <CardDescription>
-          Выберите ваше устройство для просмотра инструкций по настройке VPN
-        </CardDescription>
       </CardHeader>
       <CardContent>
-        <Tabs defaultValue="android" value={activeDevice} onValueChange={setActiveDevice} className="w-full">
-          <TabsList className="grid grid-cols-5 w-full">
-            <TabsTrigger value="android" className="flex flex-col items-center py-2">
-              <Smartphone className="h-4 w-4 mb-1" />
-              <span className="text-xs">Android</span>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid grid-cols-3 mb-4">
+            <TabsTrigger value="windows" className="flex items-center gap-2">
+              <Monitor className="h-4 w-4" />
+              Windows
             </TabsTrigger>
-            <TabsTrigger value="ios" className="flex flex-col items-center py-2">
-              <Smartphone className="h-4 w-4 mb-1" />
-              <span className="text-xs">iOS</span>
+            <TabsTrigger value="android" className="flex items-center gap-2">
+              <Smartphone className="h-4 w-4" />
+              Android
             </TabsTrigger>
-            <TabsTrigger value="windows" className="flex flex-col items-center py-2">
-              <Monitor className="h-4 w-4 mb-1" />
-              <span className="text-xs">Windows</span>
-            </TabsTrigger>
-            <TabsTrigger value="macos" className="flex flex-col items-center py-2">
-              <Laptop className="h-4 w-4 mb-1" />
-              <span className="text-xs">macOS</span>
-            </TabsTrigger>
-            <TabsTrigger value="other" className="flex flex-col items-center py-2">
-              <HelpCircle className="h-4 w-4 mb-1" />
-              <span className="text-xs">Другие</span>
+            <TabsTrigger value="ios" className="flex items-center gap-2">
+              <Smartphone className="h-4 w-4" />
+              iOS
             </TabsTrigger>
           </TabsList>
           
-          {Object.entries(instructions).map(([key, device]) => (
-            <TabsContent key={key} value={key} className="mt-4">
-              <div className="space-y-4">
-                <div>
-                  <h3 className="text-lg font-medium">{device.title}</h3>
-                  <p className="text-sm text-muted-foreground">{device.description}</p>
-                </div>
-                
-                <div className="space-y-4">
-                  {device.steps.map((step, index) => (
-                    <Card key={index} className="overflow-hidden">
-                      <CardContent className="p-4">
-                        <h4 className="font-medium mb-1">{step.title}</h4>
-                        <p className="text-sm text-muted-foreground">{step.description}</p>
-                        {step.image && (
-                          <div className="mt-2">
-                            <Image 
-                              src={step.image} 
-                              alt={`Иллюстрация к шагу ${index + 1}`} 
-                              className="rounded-md w-full max-w-md mx-auto"
-                              width={500}
-                              height={300}
-                            />
-                          </div>
-                        )}
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-                
-                <div className="flex justify-center mt-6">
-                  <Button 
-                    variant="outline"
-                    onClick={() => {
-                      // В реальном приложении здесь может быть ссылка на подробную документацию
-                      alert('Переход к подробной документации');
-                    }}
+          <TabsContent value="windows" className="space-y-4">
+            <div className="space-y-2">
+              <h3 className="text-lg font-medium">Настройка V2rayN для Windows</h3>
+              <ol className="list-decimal pl-5 space-y-4">
+                <li>
+                  <p>Скачайте и установите клиент V2rayN:</p>
+                  <a 
+                    href="https://github.com/2dust/v2rayN/releases" 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline block mt-1"
                   >
-                    Подробная документация
-                  </Button>
-                </div>
-              </div>
-            </TabsContent>
-          ))}
+                    Скачать V2rayN
+                  </a>
+                </li>
+                <li>
+                  <p>Запустите программу V2rayN</p>
+                </li>
+                <li>
+                  <p>Нажмите правой кнопкой мыши на значок V2rayN в трее и выберите <strong>Subscription</strong> → <strong>Subscription setting</strong></p>
+                </li>
+                <li>
+                  <p>Нажмите кнопку <strong>Add</strong> и введите следующие данные:</p>
+                  <ul className="list-disc pl-5 mt-1">
+                    <li><strong>Remarks:</strong> QMVPN</li>
+                    <li>
+                      <div className="flex items-center mt-1">
+                        <strong className="mr-2">URL:</strong>
+                        <code className="bg-muted px-2 py-1 rounded text-sm flex-1">https://qmvpn.ru/sub/YOUR_USERNAME</code>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="ml-2"
+                          onClick={() => copyToClipboard('https://qmvpn.ru/sub/YOUR_USERNAME', 'windows-url')}
+                        >
+                          {copied === 'windows-url' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                        </Button>
+                      </div>
+                    </li>
+                  </ul>
+                </li>
+                <li>
+                  <p>Нажмите <strong>OK</strong> для сохранения</p>
+                </li>
+                <li>
+                  <p>Нажмите правой кнопкой мыши на значок V2rayN в трее и выберите <strong>Subscription</strong> → <strong>Update subscription</strong></p>
+                </li>
+                <li>
+                  <p>После обновления выберите сервер из списка и нажмите <strong>Set as default server</strong></p>
+                </li>
+                <li>
+                  <p>Готово! Теперь ваш VPN подключен и работает</p>
+                </li>
+              </ol>
+            </div>
+          </TabsContent>
+          
+          <TabsContent value="android" className="space-y-4">
+            <div className="space-y-2">
+              <h3 className="text-lg font-medium">Настройка V2rayNG для Android</h3>
+              <ol className="list-decimal pl-5 space-y-4">
+                <li>
+                  <p>Скачайте и установите клиент V2rayNG:</p>
+                  <a 
+                    href="https://play.google.com/store/apps/details?id=com.v2ray.ang" 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline block mt-1"
+                  >
+                    Скачать V2rayNG из Google Play
+                  </a>
+                </li>
+                <li>
+                  <p>Запустите приложение V2rayNG</p>
+                </li>
+                <li>
+                  <p>Нажмите на три точки в правом верхнем углу и выберите <strong>Subscription setting</strong></p>
+                </li>
+                <li>
+                  <p>Нажмите на значок + и введите следующие данные:</p>
+                  <ul className="list-disc pl-5 mt-1">
+                    <li><strong>Remarks:</strong> QMVPN</li>
+                    <li>
+                      <div className="flex items-center mt-1">
+                        <strong className="mr-2">URL:</strong>
+                        <code className="bg-muted px-2 py-1 rounded text-sm flex-1">https://qmvpn.ru/sub/YOUR_USERNAME</code>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="ml-2"
+                          onClick={() => copyToClipboard('https://qmvpn.ru/sub/YOUR_USERNAME', 'android-url')}
+                        >
+                          {copied === 'android-url' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                        </Button>
+                      </div>
+                    </li>
+                  </ul>
+                </li>
+                <li>
+                  <p>Нажмите <strong>OK</strong> для сохранения</p>
+                </li>
+                <li>
+                  <p>Вернитесь на главный экран, нажмите на три точки и выберите <strong>Update subscription</strong></p>
+                </li>
+                <li>
+                  <p>После обновления выберите сервер из списка</p>
+                </li>
+                <li>
+                  <p>Нажмите на кнопку V в нижней части экрана для подключения</p>
+                </li>
+                <li>
+                  <p>Готово! Теперь ваш VPN подключен и работает</p>
+                </li>
+              </ol>
+            </div>
+          </TabsContent>
+          
+          <TabsContent value="ios" className="space-y-4">
+            <div className="space-y-2">
+              <h3 className="text-lg font-medium">Настройка Shadowrocket для iOS</h3>
+              <ol className="list-decimal pl-5 space-y-4">
+                <li>
+                  <p>Скачайте и установите клиент Shadowrocket из App Store:</p>
+                  <a 
+                    href="https://apps.apple.com/app/shadowrocket/id932747118" 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline block mt-1"
+                  >
+                    Скачать Shadowrocket из App Store
+                  </a>
+                </li>
+                <li>
+                  <p>Запустите приложение Shadowrocket</p>
+                </li>
+                <li>
+                  <p>Нажмите на кнопку + в правом верхнем углу</p>
+                </li>
+                <li>
+                  <p>Выберите тип <strong>Subscribe</strong></p>
+                </li>
+                <li>
+                  <p>Введите следующие данные:</p>
+                  <ul className="list-disc pl-5 mt-1">
+                    <li><strong>URL:</strong></li>
+                    <li>
+                      <div className="flex items-center mt-1">
+                        <code className="bg-muted px-2 py-1 rounded text-sm flex-1">https://qmvpn.ru/sub/YOUR_USERNAME</code>
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="ml-2"
+                          onClick={() => copyToClipboard('https://qmvpn.ru/sub/YOUR_USERNAME', 'ios-url')}
+                        >
+                          {copied === 'ios-url' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                        </Button>
+                      </div>
+                    </li>
+                    <li><strong>Remarks:</strong> QMVPN</li>
+                  </ul>
+                </li>
+                <li>
+                  <p>Нажмите <strong>Done</strong> для сохранения</p>
+                </li>
+                <li>
+                  <p>Выберите сервер из списка</p>
+                </li>
+                <li>
+                  <p>Включите переключатель в верхней части экрана для подключения</p>
+                </li>
+                <li>
+                  <p>При первом подключении разрешите добавление VPN-конфигурации</p>
+                </li>
+                <li>
+                  <p>Готово! Теперь ваш VPN подключен и работает</p>
+                </li>
+              </ol>
+            </div>
+          </TabsContent>
         </Tabs>
       </CardContent>
     </Card>

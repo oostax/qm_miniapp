@@ -9,7 +9,7 @@ import { useApp } from '@/lib/context';
 export function Navigation() {
   const pathname = usePathname();
   const router = useRouter();
-  const { isAdmin } = useApp();
+  const { currentUser, isAdmin } = useApp();
   const [activeTab, setActiveTab] = useState('home');
 
   // Определение активной вкладки на основе текущего пути

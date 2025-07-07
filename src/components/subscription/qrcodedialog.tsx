@@ -1,36 +1,24 @@
 'use client';
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { useState, useEffect } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { QrCode, Copy, Download } from 'lucide-react';
+import { Copy, Download } from 'lucide-react';
 import { toast } from 'sonner';
-import { useEffect, useRef, useState } from 'react';
 
 interface QRCodeDialogProps {
   isOpen: boolean;
   onClose: () => void;
   subscriptionUrl: string;
-  username: string;
+  username: string | undefined;
 }
 
-export function QRCodeDialog({
-  isOpen,
-  onClose,
-  subscriptionUrl,
-  username,
-}: QRCodeDialogProps) {
-  const [qrCodeSvg, setQrCodeSvg] = useState<string | null>(null);
-  const qrCodeRef = useRef<HTMLDivElement>(null);
+export function QRCodeDialog({ isOpen, onClose, subscriptionUrl, username }: QRCodeDialogProps) {
+  const [qrCodeSvg, setQrCodeSvg] = useState<string>('');
 
-  // Генерация QR-кода при открытии диалога
   useEffect(() => {
     if (isOpen && subscriptionUrl) {
+      // Динамический импорт QRCode библиотеки
       import('qrcode').then((QRCode) => {
         QRCode.toString(subscriptionUrl, {
           type: 'svg',
@@ -45,70 +33,72 @@ export function QRCodeDialog({
           setQrCodeSvg(svg);
         });
       }).catch(err => {
-        console.error('Ошибка при импорте библиотеки QR-кода:', err);
-        toast.error('Не удалось загрузить генератор QR-кода');
+        console.error('Ошибка при загрузке библиотеки QRCode:', err);
+        toast.error('Не удалось загрузить генератор QR-кодов');
       });
     }
   }, [isOpen, subscriptionUrl]);
 
-  // Копирование ссылки в буфер обмена
-  const copyToClipboard = () => {
+  const handleCopyLink = () => {
     navigator.clipboard.writeText(subscriptionUrl)
       .then(() => toast.success('Ссылка скопирована в буфер обмена'))
       .catch(() => toast.error('Не удалось скопировать ссылку'));
   };
 
-  // Скачивание QR-кода как изображение
-  const downloadQRCode = () => {
-    if (!qrCodeRef.current) return;
+  const handleDownloadQR = () => {
+    if (!qrCodeSvg) return;
 
-    // Создаем SVG Data URL
-    const svgBlob = new Blob([qrCodeSvg || ''], { type: 'image/svg+xml' });
-    const url = URL.createObjectURL(svgBlob);
-    
-    // Создаем временную ссылку для скачивания
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `qmvpn-${username}-qrcode.svg`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    
-    // Освобождаем URL
-    setTimeout(() => URL.revokeObjectURL(url), 100);
+    const blob = new Blob([qrCodeSvg], { type: 'image/svg+xml' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `qrcode-${username || 'subscription'}.svg`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success('QR-код сохранен');
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[425px]">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>QR-код подписки</DialogTitle>
-          <DialogDescription>
-            Отсканируйте QR-код для настройки VPN на вашем устройстве.
-          </DialogDescription>
+          <DialogTitle>QR-код для подключения</DialogTitle>
         </DialogHeader>
-        
-        <div className="flex flex-col items-center justify-center space-y-4">
+        <div className="flex flex-col items-center justify-center space-y-4 p-4">
           {qrCodeSvg ? (
             <div 
-              ref={qrCodeRef}
               className="bg-white p-4 rounded-lg" 
               dangerouslySetInnerHTML={{ __html: qrCodeSvg }}
             />
           ) : (
-            <div className="w-64 h-64 bg-muted flex items-center justify-center rounded-lg">
-              <QrCode className="h-12 w-12 text-muted-foreground animate-pulse" />
+            <div className="h-64 w-64 bg-muted rounded-lg flex items-center justify-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
             </div>
           )}
           
-          <div className="flex space-x-2">
-            <Button variant="outline" size="sm" onClick={copyToClipboard}>
-              <Copy className="mr-2 h-4 w-4" />
-              Копировать ссылку
+          <div className="text-xs text-muted-foreground break-all max-w-full overflow-hidden">
+            {subscriptionUrl}
+          </div>
+          
+          <div className="flex space-x-2 w-full">
+            <Button 
+              variant="outline" 
+              className="flex-1" 
+              onClick={handleCopyLink}
+            >
+              <Copy className="h-4 w-4 mr-2" />
+              Копировать
             </Button>
-            <Button variant="outline" size="sm" onClick={downloadQRCode}>
-              <Download className="mr-2 h-4 w-4" />
-              Скачать QR-код
+            <Button 
+              variant="outline" 
+              className="flex-1" 
+              onClick={handleDownloadQR}
+              disabled={!qrCodeSvg}
+            >
+              <Download className="h-4 w-4 mr-2" />
+              Скачать
             </Button>
           </div>
         </div>
