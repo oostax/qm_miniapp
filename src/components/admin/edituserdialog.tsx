@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
-import { marzbanAPI, User, UserModify } from '@/lib/api';
+import { marzbanAPI, User } from '@/lib/api';
 
 interface EditUserDialogProps {
   isOpen: boolean;
@@ -68,7 +68,7 @@ export function EditUserDialog({ isOpen, userId, onClose, onSuccess }: EditUserD
     
     setSaving(true);
     try {
-      const updateData: UserModify = {};
+      const updateData: Partial<User> = {};
       
       // Обработка лимита трафика
       if (dataLimit) {

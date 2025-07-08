@@ -20,6 +20,7 @@ export function AppProvider({ children }: AppProviderProps) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isMainAdmin, setIsMainAdmin] = useState(false);
   const [systemStats, setSystemStats] = useState<SystemStats | null>(null);
   const telegramUser = useTelegramUser();
 
@@ -53,6 +54,7 @@ export function AppProvider({ children }: AppProviderProps) {
                 // Администратор с ID 760360583
                 if (telegramUser.user.id === 760360583) {
                   setIsAdmin(true);
+                  setIsMainAdmin(true);
                   if (typeof window !== 'undefined') {
                     localStorage.setItem('is_admin', 'true');
                   }
@@ -149,6 +151,7 @@ export function AppProvider({ children }: AppProviderProps) {
       setIsAuthenticated(false);
       setCurrentUser(null);
       setIsAdmin(false);
+      setIsMainAdmin(false);
       setSystemStats(null);
     }
   };
@@ -177,10 +180,55 @@ export function AppProvider({ children }: AppProviderProps) {
     }
   };
 
+  // Функция для добавления администратора
+  const addAdmin = (telegramId: number): boolean => {
+    if (!isMainAdmin || !isAuthenticated) return false;
+    
+    try {
+      // Здесь должна быть логика для добавления администратора
+      // Например, сохранение в базе данных или локальном хранилище
+      if (typeof window !== 'undefined') {
+        const adminsJson = localStorage.getItem('admin_telegram_ids') || '[]';
+        const admins = JSON.parse(adminsJson);
+        if (!admins.includes(telegramId)) {
+          admins.push(telegramId);
+          localStorage.setItem('admin_telegram_ids', JSON.stringify(admins));
+          return true;
+        }
+      }
+      return false;
+    } catch (error) {
+      console.error('Ошибка при добавлении администратора:', error);
+      return false;
+    }
+  };
+
+  // Функция для удаления администратора
+  const removeAdmin = (telegramId: number): boolean => {
+    if (!isMainAdmin || !isAuthenticated) return false;
+    if (telegramId === 760360583) return false; // Нельзя удалить главного администратора
+    
+    try {
+      // Здесь должна быть логика для удаления администратора
+      if (typeof window !== 'undefined') {
+        const adminsJson = localStorage.getItem('admin_telegram_ids') || '[]';
+        const admins = JSON.parse(adminsJson);
+        const updatedAdmins = admins.filter((id: number) => id !== telegramId);
+        localStorage.setItem('admin_telegram_ids', JSON.stringify(updatedAdmins));
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error('Ошибка при удалении администратора:', error);
+      return false;
+    }
+  };
+
   // Контекст приложения
   const contextValue = {
     isAuthenticated,
     isAdmin,
+    isMainAdmin,
     currentUser,
     telegramUser,
     systemStats,
@@ -190,6 +238,8 @@ export function AppProvider({ children }: AppProviderProps) {
     logout,
     refreshUserData,
     refreshSystemStats,
+    addAdmin,
+    removeAdmin
   };
 
   if (loading) {

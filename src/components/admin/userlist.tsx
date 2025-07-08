@@ -64,7 +64,7 @@ export function UserList() {
   // Копирование ссылки на подписку
   const handleCopySubscription = (url: string | undefined) => {
     if (!url) {
-      toast.error('Ссылка на подписку недоступна');
+      toast.error('Ссылка на подписку отсутствует');
       return;
     }
     navigator.clipboard.writeText(url);
