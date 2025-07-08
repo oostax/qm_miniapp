@@ -69,6 +69,12 @@ export function AddUserDialog({ onUserAdded }: AddUserDialogProps) {
     setLoading(true);
 
     try {
+      // Проверяем наличие api
+      if (!api) {
+        toast.error('API не доступен');
+        return;
+      }
+      
       // Если выбрано использование Telegram ID как имени пользователя
       const finalUsername = useTelegramId ? telegramId : username;
       const telegramIdNum = telegramId ? parseInt(telegramId) : undefined;

@@ -506,7 +506,7 @@ export default function Home() {
                     {/* CTA Button */}
                     <Button
                       variant={plan.popular ? "primary" : "secondary"}
-                      fullWidth
+                      className="w-full"
                       icon={ArrowRight}
                     >
                       Выбрать план

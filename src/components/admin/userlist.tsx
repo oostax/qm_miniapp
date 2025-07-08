@@ -25,9 +25,14 @@ export function UserList() {
       
       try {
         setLoading(true);
-        const response = await api.getUsers(0, 100);
-        if (response) {
-          setUsers(response.users);
+        // Проверяем наличие api перед использованием
+        if (api) {
+          const response = await api.getUsers(0, 100);
+          if (response) {
+            setUsers(response.users);
+          }
+        } else {
+          console.error('API не доступен');
         }
       } catch (error) {
         console.error('Error fetching users:', error);
@@ -47,6 +52,11 @@ export function UserList() {
     }
 
     try {
+      if (!api) {
+        toast.error('API не доступен');
+        return;
+      }
+      
       const success = await api.deleteUser(username);
       if (success) {
         toast.success(`Пользователь ${username} удален`);
@@ -74,6 +84,11 @@ export function UserList() {
   // Сброс трафика пользователя
   const handleResetTraffic = async (username: string) => {
     try {
+      if (!api) {
+        toast.error('API не доступен');
+        return;
+      }
+      
       const success = await api.resetUserDataUsage(username);
       if (success) {
         toast.success(`Трафик пользователя ${username} сброшен`);

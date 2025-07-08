@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState, useRef } from 'react';
 import { AppContext } from '@/lib/context';
 import { User, SystemStats } from '@/lib/api';
 import { MarzbanAPI } from '@/lib/api';
@@ -23,6 +23,9 @@ export function AppProvider({ children }: AppProviderProps) {
   const [isMainAdmin, setIsMainAdmin] = useState(false);
   const [systemStats, setSystemStats] = useState<SystemStats | null>(null);
   const telegramUser = useTelegramUser();
+  const [isLoadingStats, setIsLoadingStats] = useState(false);
+  const [lastStatsRequestTime, setLastStatsRequestTime] = useState(0);
+  const statsRefreshTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Проверка аутентификации при загрузке
   useEffect(() => {
@@ -35,12 +38,31 @@ export function AppProvider({ children }: AppProviderProps) {
         if (isAuth) {
           // Если пользователь авторизован как админ, загружаем системную статистику
           try {
+            // Предотвращаем слишком частые запросы статистики
+            const now = Date.now();
+            if (now - lastStatsRequestTime < 10000) { // Не чаще чем раз в 10 секунд
+              console.log('Пропуск запроса статистики, слишком частые запросы');
+              return;
+            }
+            
+            setIsLoadingStats(true);
+            setLastStatsRequestTime(now);
+            
             const stats = await api.getSystemStats();
             setSystemStats(stats);
             setIsAdmin(true);
+            console.log('Успешно получена системная статистика, пользователь является админом');
+
+            // Если ID пользователя соответствует главному администратору
+            if (telegramUser?.user?.id === 760360583) {
+              setIsMainAdmin(true);
+              console.log('Установлен статус главного администратора');
+            }
           } catch (error) {
             console.error('Ошибка при загрузке системной статистики:', error);
             setIsAdmin(false);
+          } finally {
+            setIsLoadingStats(false);
           }
 
           // Пытаемся найти пользователя по Telegram ID или username
@@ -106,6 +128,50 @@ export function AppProvider({ children }: AppProviderProps) {
               console.error('Ошибка при поиске пользователя:', error);
             }
           }
+        } else {
+          // Если нет аутентификации, но есть Telegram пользователь, пробуем автоматический вход
+          if (telegramUser?.user?.username) {
+            try {
+              // Проверка на админа
+              const adminUsername = process.env.NEXT_PUBLIC_ADMIN_USERNAME || 'admin2';
+              if (telegramUser.user.username === adminUsername || telegramUser.user.id === 760360583) {
+                // Автоматический вход как администратор
+                console.log('Попытка автоматического входа как администратор');
+                const loginSuccess = await api.autoLogin(adminUsername);
+                if (loginSuccess) {
+                  setIsAuthenticated(true);
+                  setIsAdmin(true);
+                  if (telegramUser.user.id === 760360583) {
+                    setIsMainAdmin(true);
+                  }
+                  console.log('Автоматический вход как администратор успешен');
+                  
+                  // Получаем системную статистику
+                  try {
+                    const stats = await api.getSystemStats();
+                    setSystemStats(stats);
+                  } catch (statsError) {
+                    console.error('Ошибка получения статистики:', statsError);
+                  }
+                }
+              } else {
+                // Автоматический вход как обычный пользователь
+                console.log('Попытка автоматического входа как пользователь:', telegramUser.user.username);
+                const loginSuccess = await api.autoLogin(telegramUser.user.username);
+                if (loginSuccess) {
+                  setIsAuthenticated(true);
+                  try {
+                    const userData = await api.getUser(telegramUser.user.username);
+                    setCurrentUser(userData);
+                  } catch (userError) {
+                    console.error('Ошибка получения данных пользователя:', userError);
+                  }
+                }
+              }
+            } catch (autoLoginError) {
+              console.error('Ошибка при автоматическом входе:', autoLoginError);
+            }
+          }
         }
       } catch (error) {
         console.error('Ошибка при проверке аутентификации:', error);
@@ -118,65 +184,206 @@ export function AppProvider({ children }: AppProviderProps) {
     checkAuth();
   }, [api, telegramUser]);
 
-  // Функция для входа в систему
-  const login = async (username: string, password: string) => {
+  // Функция для входа в систему - с разделением логики для админа и обычного пользователя
+  const login = async (username: string) => {
+    console.log(`[LOGIN] Начало процесса входа для пользователя: ${username}`);
     try {
-      await api.login(username, password);
-      setIsAuthenticated(true);
-      
       // Проверяем, является ли пользователь администратором
-      try {
-        const stats = await api.getSystemStats();
-        setSystemStats(stats);
-        setIsAdmin(true);
-      } catch (error) {
-        console.error('Ошибка при загрузке системной статистики:', error);
-        setIsAdmin(false);
-      }
+      const isUserAdmin = api.isAdmin(username);
+      console.log(`[LOGIN] Пользователь ${username} ${isUserAdmin ? 'является' : 'не является'} администратором`);
       
-      return true;
+      if (isUserAdmin) {
+        // Администратор - выполняем полную авторизацию в панель
+        console.log(`[LOGIN] Выполняем вход администратора в панель: ${username}`);
+        const loginSuccess = await api.login(username);
+        
+        if (loginSuccess) {
+          setIsAuthenticated(true);
+          setIsAdmin(true);
+          console.log(`[LOGIN] Авторизация администратора успешна`);
+          
+          // Если это специальный администратор с определенным ID
+          if (telegramUser?.user?.id === 760360583) {
+            setIsMainAdmin(true);
+            console.log(`[LOGIN] Установлен статус главного администратора`);
+          }
+          
+          // Получаем системную статистику для администратора
+          try {
+            console.log(`[LOGIN] Запрос статистики системы для администратора`);
+            const stats = await api.getSystemStats();
+            setSystemStats(stats);
+            console.log(`[LOGIN] Статистика системы получена успешно`);
+          } catch (statsError) {
+            console.error(`[LOGIN] Ошибка при получении статистики системы:`, statsError);
+          }
+          
+          return true;
+        } else {
+          console.error(`[LOGIN] Не удалось авторизовать администратора`);
+          return false;
+        }
+      } else {
+        // Обычный пользователь - не выполняем вход в панель, просто получаем данные о подписке
+        console.log(`[LOGIN] Обрабатываем вход обычного пользователя: ${username}`);
+        
+        // Авторизуем пользователя локально (без входа в панель Marzban)
+        const loginSuccess = await api.login(username);
+        
+        if (loginSuccess) {
+          setIsAuthenticated(true);
+          setIsAdmin(false);
+          console.log(`[LOGIN] Авторизация обычного пользователя выполнена локально`);
+          
+          // Получаем данные о подписке пользователя
+          try {
+            console.log(`[LOGIN] Запрос данных о подписке для: ${username}`);
+            const userData = await api.getUserSubscriptionInfo(username);
+            
+            if (userData) {
+              console.log(`[LOGIN] Данные о подписке получены успешно`);
+              setCurrentUser(userData);
+              
+              // Если есть данные телеграма, обновляем примечание пользователя
+              if (telegramUser?.user?.id && userData) {
+                console.log(`[LOGIN] Ассоциация аккаунта с Telegram ID: ${telegramUser.user.id}`);
+                // Примечание: реальное обновление note будет выполнено администратором,
+                // так как обычный пользователь не имеет права обновлять данные в Marzban
+              }
+            } else {
+              console.error(`[LOGIN] Не удалось получить данные о подписке для: ${username}`);
+              return false;
+            }
+          } catch (userDataError) {
+            console.error(`[LOGIN] Ошибка при получении данных о подписке:`, userDataError);
+            return false;
+          }
+          
+          return true;
+        } else {
+          console.error(`[LOGIN] Не удалось авторизовать обычного пользователя`);
+          return false;
+        }
+      }
     } catch (error) {
-      console.error('Ошибка при входе:', error);
+      console.error(`[LOGIN] Ошибка при входе для ${username}:`, error);
       return false;
     }
   };
 
   // Функция для выхода из системы
-  const logout = async () => {
-    try {
-      await api.logout();
-    } catch (error) {
-      console.error('Ошибка при выходе:', error);
-    } finally {
-      setIsAuthenticated(false);
-      setCurrentUser(null);
-      setIsAdmin(false);
-      setIsMainAdmin(false);
-      setSystemStats(null);
+  const logout = async (): Promise<void> => {
+    api.logout();
+    setIsAuthenticated(false);
+    setCurrentUser(null);
+    setIsAdmin(false);
+    setIsMainAdmin(false);
+    setSystemStats(null);
+    
+    // Очищаем данные из localStorage
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('marzban_token');
+      localStorage.removeItem('current_username');
+      localStorage.removeItem('is_admin');
     }
+    
+    console.log('Выход из системы выполнен успешно');
   };
 
-  // Функция для обновления данных пользователя
+  // Обновление данных пользователя
   const refreshUserData = async () => {
-    if (!currentUser || !isAuthenticated) return;
-    
     try {
-      const userData = await api.getUser(currentUser.username);
-      setCurrentUser(userData);
+      if (!isAuthenticated) {
+        console.log('Нельзя обновить данные пользователя: не авторизован');
+        return;
+      }
+
+      // Для администратора не обновляем данные пользователя
+      if (isAdmin) {
+        console.log('Пропуск обновления данных пользователя для администратора');
+        return;
+      }
+
+      // Если у нас нет currentUser, но пользователь авторизован,
+      // пробуем получить имя пользователя из localStorage
+      let username = currentUser?.username;
+      
+      if (!username && typeof window !== 'undefined') {
+        username = localStorage.getItem('current_username') || '';
+        console.log(`Получено имя пользователя из localStorage: ${username}`);
+      }
+      
+      if (!username) {
+        console.error('Нельзя обновить данные пользователя: неизвестное имя пользователя');
+        return;
+      }
+
+      console.log(`Обновление данных пользователя: ${username}`);
+      
+      // Для обычного пользователя получаем данные о подписке через API
+      const response = await fetch('/api/getSubscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username }),
+      });
+      
+      if (response.ok) {
+        const userData = await response.json();
+        console.log('Получены обновленные данные о подписке:', userData);
+        setCurrentUser(userData);
+      } else {
+        console.error('Ошибка при получении данных о подписке:', response.status);
+      }
     } catch (error) {
       console.error('Ошибка при обновлении данных пользователя:', error);
     }
   };
 
-  // Функция для обновления системной статистики
+  // Обновление системной статистики с защитой от частых запросов
   const refreshSystemStats = async () => {
-    if (!isAdmin || !isAuthenticated) return;
-    
     try {
+      // Проверяем, что пользователь - админ и аутентифицирован
+      if (!isAdmin || !isAuthenticated) {
+        console.log('Пропуск запроса статистики, пользователь не является админом или не аутентифицирован');
+        return;
+      }
+      
+      // Предотвращаем повторные запросы во время выполнения
+      if (isLoadingStats) {
+        console.log('Пропуск запроса статистики, предыдущий запрос ещё выполняется');
+        return;
+      }
+      
+      // Проверяем время последнего запроса
+      const now = Date.now();
+      if (now - lastStatsRequestTime < 5000) { // Не чаще чем раз в 5 секунд
+        console.log('Пропуск запроса статистики, слишком частые запросы');
+        
+        // Если есть активный таймаут, очищаем его
+        if (statsRefreshTimeoutRef.current) {
+          clearTimeout(statsRefreshTimeoutRef.current);
+        }
+        
+        // Устанавливаем отложенный запрос
+        statsRefreshTimeoutRef.current = setTimeout(() => {
+          refreshSystemStats();
+        }, 5000 - (now - lastStatsRequestTime));
+        
+        return;
+      }
+      
+      setIsLoadingStats(true);
+      setLastStatsRequestTime(now);
+      
       const stats = await api.getSystemStats();
-      setSystemStats(stats);
+      if (stats) {
+        setSystemStats(stats);
+        console.log('Системная статистика успешно обновлена');
+      }
     } catch (error) {
       console.error('Ошибка при обновлении системной статистики:', error);
+    } finally {
+      setIsLoadingStats(false);
     }
   };
 
@@ -224,13 +431,13 @@ export function AppProvider({ children }: AppProviderProps) {
     }
   };
 
-  // Контекст приложения
-  const contextValue = {
+  // Возвращаем значение контекста
+  const value = {
     isAuthenticated,
     isAdmin,
     isMainAdmin,
     currentUser,
-    telegramUser,
+    telegramUser: { user: telegramUser },
     systemStats,
     loading,
     api,
@@ -239,7 +446,8 @@ export function AppProvider({ children }: AppProviderProps) {
     refreshUserData,
     refreshSystemStats,
     addAdmin,
-    removeAdmin
+    removeAdmin,
+    isDebug: true,
   };
 
   if (loading) {
@@ -249,7 +457,7 @@ export function AppProvider({ children }: AppProviderProps) {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} forcedTheme="dark">
-        <AppContext.Provider value={contextValue}>
+        <AppContext.Provider value={value}>
           {children}
         </AppContext.Provider>
       </ThemeProvider>
