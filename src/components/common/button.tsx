@@ -14,6 +14,7 @@ type ButtonProps = {
   onClick?: () => void;
   disabled?: boolean;
   iconPosition?: 'left' | 'right';
+  fullWidth?: boolean;
 };
 
 const buttonVariants = cva(
@@ -48,10 +49,11 @@ export function Button({
   onClick,
   disabled = false,
   iconPosition = 'right',
+  fullWidth = false,
 }: ButtonProps) {
   return (
     <motion.button
-      className={buttonVariants({ variant, size, className })}
+      className={buttonVariants({ variant, size, className }) + (fullWidth ? ' w-full' : '')}
       onClick={onClick}
       disabled={disabled}
       whileHover={{ scale: 1.03 }}

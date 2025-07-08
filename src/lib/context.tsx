@@ -18,6 +18,8 @@ export interface AppContextType {
   logout: () => Promise<void>;
   refreshUserData: () => Promise<void>;
   refreshSystemStats: () => Promise<void>;
+  addAdmin: (telegramId: number) => boolean;
+  removeAdmin: (telegramId: number) => boolean;
   isDebug: boolean;
 }
 
@@ -33,6 +35,8 @@ export const AppContext = createContext<AppContextType>({
   logout: async () => {},
   refreshUserData: async () => {},
   refreshSystemStats: async () => {},
+  addAdmin: () => false,
+  removeAdmin: () => false,
   isDebug: true,
 });
 
