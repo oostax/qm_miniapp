@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { SetupInstructions } from '@/components/help/SetupInstructions';
+import { SetupInstructions } from '@/components/help/setupinstructions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -88,33 +88,24 @@ export default function HelpPage() {
               </AccordionContent>
             </AccordionItem>
             
-            <AccordionItem value="item-4">
-              <AccordionTrigger>Что делать, если VPN не подключается?</AccordionTrigger>
+            <AccordionItem value="q5">
+              <AccordionTrigger>Что делать, если VPN не работает?</AccordionTrigger>
               <AccordionContent>
-                Если у вас возникли проблемы с подключением к VPN, попробуйте следующие решения:
-                <ul className="list-disc pl-5 mt-2 space-y-1">
-                  <li>Проверьте подключение к интернету.</li>
-                  <li>Перезапустите VPN-клиент.</li>
-                  <li>Попробуйте подключиться к другому серверу.</li>
-                  <li>Временно отключите антивирус или брандмауэр.</li>
-                  <li>Обновите VPN-клиент до последней версии.</li>
-                  <li>Перезагрузите ваше устройство.</li>
-                </ul>
-                Если проблема не решается, обратитесь в нашу службу поддержки.
+                <p>Если у вас возникли проблемы с подключением:</p>
+                <ol className="list-decimal pl-5 space-y-1">
+                  <li>Проверьте срок действия вашей подписки</li>
+                  <li>Убедитесь, что вы используете актуальные настройки</li>
+                  <li>Попробуйте подключиться к другому серверу</li>
+                  <li>Перезагрузите устройство и маршрутизатор</li>
+                  <li>Обратитесь в службу поддержки через Telegram</li>
+                </ol>
               </AccordionContent>
             </AccordionItem>
             
-            <AccordionItem value="item-5">
+            <AccordionItem value="q6">
               <AccordionTrigger>Как продлить подписку?</AccordionTrigger>
               <AccordionContent>
-                Для продления подписки:
-                <ul className="list-disc pl-5 mt-2 space-y-1">
-                  <li>Войдите в свой личный кабинет.</li>
-                  <li>Перейдите в раздел "Магазин".</li>
-                  <li>Выберите подходящий тарифный план.</li>
-                  <li>Следуйте инструкциям для оплаты.</li>
-                </ul>
-                После успешной оплаты ваша подписка будет автоматически продлена, и вы получите уведомление на электронную почту.
+                <p>Для продления подписки перейдите в раздел &quot;Магазин&quot; и выберите подходящий тарифный план. Оплата производится через Telegram или криптовалютой.</p>
               </AccordionContent>
             </AccordionItem>
           </Accordion>

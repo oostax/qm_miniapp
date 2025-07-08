@@ -1,8 +1,8 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { AboutDialog } from './AboutDialog';
-import { SettingsDialog } from './SettingsDialog';
+import { AboutDialog } from './aboutdialog';
+import { SettingsDialog } from './settingsdialog';
 import { useApp } from '@/lib/context';
 import { useTelegramWebApp } from '@/lib/telegram';
 import { useEffect } from 'react';
@@ -10,7 +10,7 @@ import { useEffect } from 'react';
 export function Header() {
   const pathname = usePathname();
   const { currentUser, isAdmin } = useApp();
-  const webApp = useTelegramWebApp();
+  const { webApp } = useTelegramWebApp();
 
   // Определение заголовка на основе текущего пути
   let title = 'QMVPN';
@@ -27,7 +27,6 @@ export function Header() {
   // Установка заголовка в Telegram WebApp
   useEffect(() => {
     if (webApp) {
-      webApp.setHeaderColor('secondary_bg_color');
       webApp.MainButton.hide();
     }
   }, [webApp]);

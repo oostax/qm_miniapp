@@ -1,57 +1,83 @@
 'use client';
 
 import { useApp } from '@/lib/context';
-import { VpnPlans } from '@/components/shop/VpnPlans';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { VpnPlans } from '@/components/shop/vpnplans';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Shield, Globe, Zap, Sparkles } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Card } from '@/components/common/card';
+import { Button } from '@/components/common/button';
 
 export default function ShopPage() {
   const { isAuthenticated } = useApp();
   const router = useRouter();
 
+  const fadeIn = {
+    hidden: { opacity: 0, y: 20 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: 0.6 }
+    },
+  };
+
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Магазин QMVPN</CardTitle>
-              <CardDescription>
-                Выберите подходящий тарифный план
-              </CardDescription>
-            </div>
-            <Button variant="outline" size="icon" onClick={() => router.push('/')}>
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground mb-4">
+    <div className="space-y-8 pb-24">
+      <motion.div
+        initial="hidden"
+        animate="visible"
+        variants={{
+          hidden: { opacity: 0 },
+          visible: { 
+            opacity: 1,
+            transition: { staggerChildren: 0.2 }
+          }
+        }}
+      >
+        {/* Заголовок */}
+        <motion.div variants={fadeIn} className="text-center mb-12">
+          <motion.div 
+            className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-white/[0.08] border border-white/[0.15] backdrop-blur-sm mb-6"
+            whileHover={{ scale: 1.05, borderColor: "rgba(255, 255, 255, 0.3)" }}
+          >
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+            >
+              <Sparkles className="h-4 w-4 text-indigo-300" />
+            </motion.div>
+            <span className="text-sm font-medium text-white/80">
+              Премиум VPN планы
+            </span>
+            <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
+          </motion.div>
+          
+          <h1 className="text-4xl sm:text-5xl font-bold mb-6 bg-clip-text text-transparent bg-gradient-to-r from-white via-indigo-200 to-rose-200">
+            Выберите подходящий тарифный план
+          </h1>
+          
+          <p className="text-xl text-white/60 max-w-2xl mx-auto leading-relaxed">
             Наши тарифные планы предоставляют высокоскоростной и безопасный доступ к VPN. 
             Выберите план, который лучше всего соответствует вашим потребностям.
           </p>
-        </CardContent>
-      </Card>
-      
-      <VpnPlans />
-      
-      <Card>
-        <CardHeader>
-          <CardTitle>Преимущества нашего VPN</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="list-disc pl-5 space-y-2">
-            <li>Высокая скорость соединения</li>
-            <li>Шифрование военного уровня</li>
-            <li>Отсутствие логирования</li>
-            <li>Доступ к геоограниченному контенту</li>
-            <li>Поддержка на всех устройствах</li>
-            <li>Техническая поддержка 24/7</li>
-          </ul>
-        </CardContent>
-      </Card>
+        </motion.div>        
+        {/* Тарифные планы */}
+        <motion.div variants={fadeIn}>
+          <VpnPlans />
+        </motion.div>
+        
+        {/* Кнопка возврата */}
+        <motion.div variants={fadeIn} className="flex justify-center mt-12">
+          <Button 
+            variant="secondary" 
+            onClick={() => router.push('/')}
+            icon={ArrowLeft}
+            iconPosition="left"
+          >
+            Вернуться на главную
+          </Button>
+        </motion.div>
+      </motion.div>
     </div>
   );
 }

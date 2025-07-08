@@ -8,10 +8,11 @@ import { toast } from 'sonner';
 import { useApp } from '@/lib/context';
 import { Loader2, RefreshCw, QrCode, RotateCcw, Pencil, Trash2 } from 'lucide-react';
 import { formatBytes, formatDate } from '@/lib/utils';
-import { QRCodeDialog } from '../subscription/QRCodeDialog';
-import { EditUserDialog } from './EditUserDialog';
-import { DeleteUserDialog } from './DeleteUserDialog';
-import { ResetUserDataDialog } from './ResetUserDataDialog';
+import { QRCodeDialog } from '../subscription/qrcodedialog';
+import { EditUserDialog } from './edituserdialog';
+import { DeleteUserDialog } from './deleteuserdialog';
+import { ResetUserDataDialog } from './resetuserdatadialog';
+import { marzbanAPI, User } from '@/lib/api';
 
 interface UserDetailsProps {
   userId: string;
@@ -19,9 +20,9 @@ interface UserDetailsProps {
 }
 
 export function UserDetails({ userId, onRefresh }: UserDetailsProps) {
-  const { api } = useApp();
+  const { isAuthenticated } = useApp();
   const [isLoading, setIsLoading] = useState(true);
-  const [user, setUser] = useState<Record<string, unknown>>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [isQRDialogOpen, setIsQRDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -31,7 +32,7 @@ export function UserDetails({ userId, onRefresh }: UserDetailsProps) {
   const fetchUserData = async () => {
     try {
       setIsLoading(true);
-      const userData = await api.getUser(userId);
+      const userData = await marzbanAPI.getUser(userId);
       setUser(userData);
     } catch (error) {
       console.error('Ошибка при загрузке данных пользователя:', error);
@@ -45,7 +46,7 @@ export function UserDetails({ userId, onRefresh }: UserDetailsProps) {
     if (userId) {
       fetchUserData();
     }
-  }, [userId, api, fetchUserData]);
+  }, [userId]);
 
   const handleRefresh = () => {
     fetchUserData();
@@ -79,7 +80,9 @@ export function UserDetails({ userId, onRefresh }: UserDetailsProps) {
   // Определение статуса пользователя
   const isActive = !user.status || user.status === 'active';
   const isExpired = user.expire && user.expire * 1000 < Date.now();
-  const isLimited = user.data_limit && user.used_traffic >= user.data_limit;
+  const isLimited = user.data_limit !== null && user.data_limit !== undefined && 
+                   user.data_usage !== null && user.data_usage !== undefined && 
+                   Number(user.data_usage) >= Number(user.data_limit);
   
   let status = 'active';
   if (!isActive) status = 'disabled';
@@ -87,10 +90,10 @@ export function UserDetails({ userId, onRefresh }: UserDetailsProps) {
   else if (isLimited) status = 'limited';
 
   // Форматирование данных
-  const usedTraffic = formatBytes(user.used_traffic || 0);
+  const usedTraffic = formatBytes(user.data_usage || 0);
   const dataLimit = user.data_limit ? formatBytes(user.data_limit) : 'Безлимитно';
   const expireDate = user.expire ? formatDate(new Date(user.expire * 1000)) : 'Бессрочно';
-  const createdAt = user.created_at ? formatDate(new Date(user.created_at * 1000)) : 'Неизвестно';
+  const createdAt = user.created_at ? formatDate(new Date(Date.parse(user.created_at))) : 'Неизвестно';
 
   return (
     <>
@@ -131,10 +134,10 @@ export function UserDetails({ userId, onRefresh }: UserDetailsProps) {
             </div>
           </div>
 
-          {user.telegram_id && (
+          {user.note && (
             <div className="mt-4 p-3 bg-muted rounded-md">
               <div className="text-sm font-medium">Telegram ID</div>
-              <div className="text-md">{user.telegram_id}</div>
+              <div className="text-md">{user.note}</div>
             </div>
           )}
 

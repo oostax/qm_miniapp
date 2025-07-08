@@ -6,12 +6,7 @@ const API_BASE_URL = 'https://qmvpn.ru';
 // Интерфейсы для типов данных API
 export interface User {
   username: string;
-  proxies: {
-    [key: string]: {
-      enabled: boolean;
-      settings: any;
-    };
-  };
+  proxies: Record<string, { enabled: boolean; settings: Record<string, unknown> }>;
   inbounds: Record<string, string[]>;
   expire: number | null;
   data_limit: number | null;
@@ -25,19 +20,21 @@ export interface User {
 
 export interface UserCreate {
   username: string;
-  proxies?: Record<string, any>;
+  proxies?: Record<string, Record<string, unknown>>;
   inbounds?: Record<string, string[]>;
   expire?: number | null;
   data_limit?: number | null;
   note?: string | null;
+  status?: 'active' | 'disabled' | 'limited' | 'expired';
 }
 
 export interface UserModify {
-  proxies?: Record<string, any>;
+  proxies?: Record<string, Record<string, unknown>>;
   inbounds?: Record<string, string[]>;
   expire?: number | null;
   data_limit?: number | null;
   note?: string | null;
+  status?: 'active' | 'disabled' | 'limited' | 'expired';
 }
 
 export interface AdminUser {
@@ -93,11 +90,11 @@ export interface Inbound {
   tls: string;
   port: number;
   address: string;
-  settings: any;
+  settings: Record<string, unknown>;
 }
 
 // Класс для работы с API
-class MarzbanAPI {
+export class MarzbanAPI {
   private token: string | null = null;
 
   // Метод для авторизации
@@ -114,7 +111,7 @@ class MarzbanAPI {
 
       if (response.data.access_token) {
         this.token = response.data.access_token;
-        localStorage.setItem('marzban_token', this.token);
+        localStorage.setItem('marzban_token', this.token || '');
         return true;
       }
       return false;

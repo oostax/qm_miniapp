@@ -1,7 +1,7 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { marzbanAPI, User, SystemStats } from './api';
+import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
+import { marzbanAPI, User, SystemStats, MarzbanAPI } from './api';
 import { useTelegramUser, TelegramUser } from './telegram';
 import { toast } from 'sonner';
 
@@ -9,16 +9,19 @@ interface AppContextType {
   isAuthenticated: boolean;
   isAdmin: boolean;
   currentUser: User | null;
-  telegramUser: TelegramUser | null;
+  telegramUser: { user: TelegramUser | null };
   systemStats: SystemStats | null;
   loading: boolean;
+  api: MarzbanAPI;
   login: (username: string, password: string) => Promise<boolean>;
   logout: () => void;
   refreshUserData: () => Promise<void>;
   refreshSystemStats: () => Promise<void>;
 }
 
-const AppContext = createContext<AppContextType | undefined>(undefined);
+export const AppContext = createContext<AppContextType | undefined>(undefined);
+
+// Удаляем локальное объявление marzbanAPI, так как оно импортировано выше
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
@@ -27,6 +30,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [systemStats, setSystemStats] = useState<SystemStats | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const { user: telegramUser } = useTelegramUser();
+
+  // Обновление данных пользователя
+  const refreshUserData = useCallback(async () => {
+    if (!isAuthenticated || isAdmin) return;
+
+    try {
+      if (telegramUser?.username) {
+        const userData = await marzbanAPI.getUser(telegramUser.username);
+        setCurrentUser(userData);
+      }
+    } catch (error) {
+      console.error('Error refreshing user data:', error);
+      toast.error('Ошибка при обновлении данных пользователя');
+    }
+  }, [isAuthenticated, isAdmin, telegramUser?.username]);
+
+  // Обновление системной статистики
+  const refreshSystemStats = useCallback(async () => {
+    if (!isAuthenticated || !isAdmin) return;
+
+    try {
+      const stats = await marzbanAPI.getSystemStats();
+      setSystemStats(stats);
+    } catch (error) {
+      console.error('Error refreshing system stats:', error);
+      toast.error('Ошибка при обновлении системной статистики');
+    }
+  }, [isAuthenticated, isAdmin]);
 
   // Проверка авторизации при загрузке
   useEffect(() => {
@@ -118,41 +149,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     toast.info('Выход выполнен');
   };
 
-  // Обновление данных пользователя
-  const refreshUserData = async () => {
-    if (!isAuthenticated || isAdmin) return;
-
-    try {
-      if (telegramUser?.username) {
-        const userData = await marzbanAPI.getUser(telegramUser.username);
-        setCurrentUser(userData);
-      }
-    } catch (error) {
-      console.error('Error refreshing user data:', error);
-      toast.error('Ошибка при обновлении данных пользователя');
-    }
-  };
-
-  // Обновление системной статистики
-  const refreshSystemStats = async () => {
-    if (!isAuthenticated || !isAdmin) return;
-
-    try {
-      const stats = await marzbanAPI.getSystemStats();
-      setSystemStats(stats);
-    } catch (error) {
-      console.error('Error refreshing system stats:', error);
-      toast.error('Ошибка при обновлении системной статистики');
-    }
-  };
-
   const value = {
     isAuthenticated,
     isAdmin,
     currentUser,
-    telegramUser,
+    telegramUser: { user: telegramUser },
     systemStats,
     loading,
+    api: marzbanAPI,
     login,
     logout,
     refreshUserData,

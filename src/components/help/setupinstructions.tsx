@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Laptop, Smartphone, Monitor, Copy, Check } from 'lucide-react';
+import { Smartphone, Monitor, Copy, Check } from 'lucide-react';
 
 export function SetupInstructions() {
   const [activeTab, setActiveTab] = useState('windows');

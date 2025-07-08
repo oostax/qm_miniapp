@@ -8,6 +8,7 @@ export function cn(...inputs: ClassValue[]) {
 // Форматирование байтов в читаемый формат
 export function formatBytes(bytes: number | undefined, decimals: number = 2): string {
   if (bytes === undefined || bytes === 0) return '0 Bytes';
+  if (bytes < 0) return 'Безлимит';
   
   const k = 1024;
   const dm = decimals < 0 ? 0 : decimals;

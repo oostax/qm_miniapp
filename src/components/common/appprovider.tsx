@@ -5,7 +5,7 @@ import { AppContext } from '@/lib/context';
 import { User, SystemStats } from '@/lib/api';
 import { MarzbanAPI } from '@/lib/api';
 import { useTelegramUser } from '@/lib/telegram';
-import { LoadingScreen } from './LoadingScreen';
+import { LoadingScreen } from './loadingscreen';
 import { ThemeProvider } from 'next-themes';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -46,10 +46,13 @@ export function AppProvider({ children }: AppProviderProps) {
           if (telegramUser) {
             try {
               // Сначала пробуем найти по Telegram ID
-              if (telegramUser.id) {
-                const users = await api.getUsers();
-                const userByTelegramId = users.find(
-                  (u: any) => u.telegram_id === String(telegramUser.id)
+              if (telegramUser.user && telegramUser.user.id) {
+                const usersResult = await api.getUsers();
+                if (!usersResult) return;
+                
+                const telegramId = telegramUser.user.id;
+                const userByTelegramId = usersResult.users.find(
+                  (u) => u.note && u.note.includes(String(telegramId))
                 );
                 
                 if (userByTelegramId) {
@@ -57,7 +60,7 @@ export function AppProvider({ children }: AppProviderProps) {
                   setCurrentUser(userData);
                 } else {
                   // Если не нашли по ID, пробуем по username (без @)
-                  const username = telegramUser.username?.replace('@', '');
+                  const username = telegramUser.user.username?.replace('@', '');
                   if (username) {
                     try {
                       const userData = await api.getUser(username);
@@ -153,6 +156,7 @@ export function AppProvider({ children }: AppProviderProps) {
     telegramUser,
     systemStats,
     loading,
+    api,
     login,
     logout,
     refreshUserData,
@@ -165,7 +169,7 @@ export function AppProvider({ children }: AppProviderProps) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} forcedTheme="dark">
         <AppContext.Provider value={contextValue}>
           {children}
         </AppContext.Provider>

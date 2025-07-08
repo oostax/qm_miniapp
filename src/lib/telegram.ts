@@ -8,6 +8,33 @@ export interface TelegramUser {
   username?: string;
   language_code?: string;
   is_premium?: boolean;
+  photo_url?: string; // Доступно для всех Mini Apps с Bot API 7.0+
+  added_to_attachment_menu?: boolean; // Bot API 6.9+
+  allows_write_to_pm?: boolean; // Bot API 6.9+
+}
+
+export interface SafeAreaInset {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export interface ThemeParams {
+  bg_color: string;
+  text_color: string;
+  hint_color: string;
+  link_color: string;
+  button_color: string;
+  button_text_color: string;
+  // Дополнительные параметры из Bot API 7.0+
+  header_bg_color?: string;
+  accent_text_color?: string;
+  section_bg_color?: string;
+  section_header_text_color?: string;
+  subtitle_text_color?: string;
+  destructive_text_color?: string;
+  section_separator_color?: string;
 }
 
 export interface TelegramWebApp {
@@ -17,23 +44,21 @@ export interface TelegramWebApp {
     user: TelegramUser;
     auth_date: string;
     hash: string;
+    start_param?: string; // Параметр запуска, если есть
   };
   version: string;
   platform: string;
   colorScheme: 'light' | 'dark';
-  themeParams: {
-    bg_color: string;
-    text_color: string;
-    hint_color: string;
-    link_color: string;
-    button_color: string;
-    button_text_color: string;
-  };
+  themeParams: ThemeParams;
   isExpanded: boolean;
   viewportHeight: number;
   viewportStableHeight: number;
   headerColor: string;
   backgroundColor: string;
+  isActive?: boolean; // Bot API 8.0+
+  isFullscreen?: boolean; // Bot API 8.0+
+  safeAreaInset?: SafeAreaInset; // Bot API 8.0+
+  contentSafeAreaInset?: SafeAreaInset; // Bot API 8.0+
   BackButton: {
     isVisible: boolean;
     onClick: (callback: () => void) => void;
@@ -73,8 +98,13 @@ export interface TelegramWebApp {
   openLink: (url: string) => void;
   openTelegramLink: (url: string) => void;
   ready: () => void;
-  expand: () => void;
   isVersionAtLeast: (version: string) => boolean;
+  // Bot API 8.0+ методы
+  requestFullscreen?: () => void;
+  exitFullscreen?: () => void;
+  enableVerticalSwipes?: () => void;
+  disableVerticalSwipes?: () => void;
+  setBottomBarColor?: (color: string) => void;
 }
 
 declare global {
@@ -119,7 +149,7 @@ export const useTelegramUser = () => {
 export const useTelegramTheme = () => {
   const { webApp } = useTelegramWebApp();
   const [colorScheme, setColorScheme] = useState<'light' | 'dark'>('light');
-  const [themeParams, setThemeParams] = useState<TelegramWebApp['themeParams'] | null>(null);
+  const [themeParams, setThemeParams] = useState<ThemeParams | null>(null);
 
   useEffect(() => {
     if (webApp) {

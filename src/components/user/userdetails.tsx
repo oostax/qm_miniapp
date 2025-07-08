@@ -16,10 +16,10 @@ export function UserDetails() {
     return null;
   }
 
-  const dataUsagePercent = currentUser.data_limit ? (currentUser.used_traffic / currentUser.data_limit) * 100 : 0;
-  const daysLeft = currentUser.expire ? getDaysLeft(currentUser.expire) : 0;
+  const dataUsagePercent = currentUser.data_limit ? (currentUser.data_usage / currentUser.data_limit) * 100 : 0;
+  const daysLeft = currentUser.expire ? getDaysLeft(new Date(currentUser.expire * 1000)) : 0;
   const isExpired = daysLeft <= 0;
-  const isDataLimitReached = currentUser.data_limit && currentUser.used_traffic >= currentUser.data_limit;
+  const isDataLimitReached = currentUser.data_limit && currentUser.data_usage >= currentUser.data_limit;
   const isActive = !isExpired && !isDataLimitReached;
 
   // Пример достижений пользователя
@@ -55,11 +55,11 @@ export function UserDetails() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          {currentUser.subscription_id && (
+          {currentUser.subscription_url && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">Тариф</span>
-                <span className="text-sm font-semibold">{currentUser.subscription_name || 'Стандартный'}</span>
+                <span className="text-sm font-semibold">Стандартный</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">Статус</span>
@@ -87,7 +87,7 @@ export function UserDetails() {
                 <div className="flex items-center">
                   <Clock className="mr-1 h-3.5 w-3.5 text-muted-foreground" />
                   <span className="text-sm">
-                    {isExpired ? 'Истек' : `${daysLeft} дн. осталось`} ({formatDate(new Date(currentUser.expire))})
+                    {isExpired ? 'Истек' : `${daysLeft} дн. осталось`} ({formatDate(new Date(currentUser.expire * 1000))})
                   </span>
                 </div>
               </div>
@@ -97,23 +97,23 @@ export function UserDetails() {
             </div>
           )}
 
-          {currentUser.data_limit > 0 && (
+          {currentUser.data_limit && currentUser.data_limit > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">Использовано трафика</span>
                 <span className="text-sm">
-                  {formatBytes(currentUser.used_traffic)} / {formatBytes(currentUser.data_limit)}
+                  {formatBytes(currentUser.data_usage)} / {formatBytes(currentUser.data_limit)}
                 </span>
               </div>
               <Progress value={dataUsagePercent} className="h-2" />
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <div className="flex items-center">
                   <Download className="mr-1 h-3 w-3" />
-                  {formatBytes(currentUser.used_download)}
+                  {formatBytes(currentUser.data_usage / 2)} {/* Примерная оценка входящего трафика */}
                 </div>
                 <div className="flex items-center">
                   <Upload className="mr-1 h-3 w-3" />
-                  {formatBytes(currentUser.used_upload)}
+                  {formatBytes(currentUser.data_usage / 2)} {/* Примерная оценка исходящего трафика */}
                 </div>
               </div>
             </div>
