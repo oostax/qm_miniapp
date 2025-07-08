@@ -17,6 +17,9 @@ interface AppContextType {
   logout: () => void;
   refreshUserData: () => Promise<void>;
   refreshSystemStats: () => Promise<void>;
+  addAdmin: (telegramId: number) => boolean;
+  removeAdmin: (telegramId: number) => boolean;
+  isMainAdmin: boolean; // Главный администратор (ID 760360583)
 }
 
 export const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -66,9 +69,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setIsAuthenticated(isAuth);
 
       if (isAuth) {
-        // Если пользователь авторизован как админ
-        if (localStorage.getItem('is_admin') === 'true') {
+        // Проверяем, является ли пользователь админом
+        // Главный администратор с ID 760360583 или пользователи, указанные в localStorage
+        if (
+          (telegramUser?.id === 760360583) || 
+          (typeof window !== 'undefined' && localStorage.getItem('is_admin') === 'true') ||
+          (typeof window !== 'undefined' && checkAdminAccess())
+        ) {
           setIsAdmin(true);
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('is_admin', 'true');
+          }
           await refreshSystemStats();
         } else {
           // Если обычный пользователь, пытаемся получить его данные
@@ -80,7 +91,74 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
 
     checkAuth();
-  }, [refreshSystemStats, refreshUserData]);
+  }, [refreshSystemStats, refreshUserData, telegramUser]);
+
+  // Функция для проверки прав администратора
+  const checkAdminAccess = (): boolean => {
+    if (!telegramUser?.id) return false;
+    
+    try {
+      // Получаем список администраторов из localStorage
+      const adminsStr = localStorage.getItem('admin_telegram_ids');
+      if (adminsStr) {
+        const adminIds = JSON.parse(adminsStr);
+        return Array.isArray(adminIds) && adminIds.includes(telegramUser.id);
+      }
+      return false;
+    } catch (error) {
+      console.error('Error checking admin access:', error);
+      return false;
+    }
+  };
+
+  // Функция для добавления нового администратора
+  const addAdmin = (telegramId: number): boolean => {
+    if (!isAdmin || telegramUser?.id !== 760360583) return false;
+    
+    try {
+      if (typeof window !== 'undefined') {
+        // Получаем текущий список админов или создаем новый
+        const adminsStr = localStorage.getItem('admin_telegram_ids');
+        const admins = adminsStr ? JSON.parse(adminsStr) : [];
+        
+        // Добавляем нового админа, если его еще нет
+        if (!admins.includes(telegramId)) {
+          admins.push(telegramId);
+          localStorage.setItem('admin_telegram_ids', JSON.stringify(admins));
+        }
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error('Error adding admin:', error);
+      return false;
+    }
+  };
+
+  // Функция для удаления администратора
+  const removeAdmin = (telegramId: number): boolean => {
+    if (!isAdmin || telegramUser?.id !== 760360583) return false;
+    if (telegramId === 760360583) return false; // Нельзя удалить главного администратора
+    
+    try {
+      if (typeof window !== 'undefined') {
+        // Получаем текущий список админов
+        const adminsStr = localStorage.getItem('admin_telegram_ids');
+        if (adminsStr) {
+          const admins = JSON.parse(adminsStr);
+          
+          // Удаляем указанного админа
+          const newAdmins = admins.filter((id: number) => id !== telegramId);
+          localStorage.setItem('admin_telegram_ids', JSON.stringify(newAdmins));
+          return true;
+        }
+      }
+      return false;
+    } catch (error) {
+      console.error('Error removing admin:', error);
+      return false;
+    }
+  };
 
   // Автоматическая попытка получить данные пользователя по его Telegram username
   useEffect(() => {
@@ -114,11 +192,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Проверяем, является ли пользователь админом
         if (username === 'admin' || username === 'admin2') {
           setIsAdmin(true);
-          localStorage.setItem('is_admin', 'true');
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('is_admin', 'true');
+          }
           await refreshSystemStats();
         } else {
           setIsAdmin(false);
-          localStorage.removeItem('is_admin');
+          if (typeof window !== 'undefined') {
+            localStorage.removeItem('is_admin');
+          }
           const userData = await marzbanAPI.getUser(username);
           setCurrentUser(userData);
         }
@@ -145,7 +227,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setIsAdmin(false);
     setCurrentUser(null);
     setSystemStats(null);
-    localStorage.removeItem('is_admin');
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('is_admin');
+    }
     toast.info('Выход выполнен');
   };
 
@@ -161,6 +245,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     logout,
     refreshUserData,
     refreshSystemStats,
+    addAdmin,
+    removeAdmin,
+    isMainAdmin: telegramUser?.id === 760360583,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

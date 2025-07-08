@@ -31,8 +31,8 @@ export function Button({
   fullWidth = false,
   ariaLabel,
 }: ButtonProps) {
-  // Base classes
-  let baseClasses = 'relative group overflow-hidden font-medium rounded-xl transition-all flex items-center justify-center gap-2';
+  // Базовые классы для всех кнопок
+  const baseClasses = "relative inline-flex items-center justify-center font-medium transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed";
   
   // Size classes
   const sizeClasses = {

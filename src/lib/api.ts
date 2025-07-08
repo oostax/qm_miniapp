@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 // Базовый URL для API Marzban
-const API_BASE_URL = 'https://qmvpn.ru';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'https://qmvpn.ru';
 
 // Интерфейсы для типов данных API
 export interface User {
@@ -111,7 +111,9 @@ export class MarzbanAPI {
 
       if (response.data.access_token) {
         this.token = response.data.access_token;
-        localStorage.setItem('marzban_token', this.token || '');
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('marzban_token', this.token || '');
+        }
         return true;
       }
       return false;
@@ -123,7 +125,7 @@ export class MarzbanAPI {
 
   // Метод для проверки авторизации
   isAuthenticated(): boolean {
-    if (!this.token) {
+    if (!this.token && typeof window !== 'undefined') {
       const storedToken = localStorage.getItem('marzban_token');
       if (storedToken) {
         this.token = storedToken;
@@ -131,13 +133,15 @@ export class MarzbanAPI {
       }
       return false;
     }
-    return true;
+    return !!this.token;
   }
 
   // Метод для выхода
   logout(): void {
     this.token = null;
-    localStorage.removeItem('marzban_token');
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('marzban_token');
+    }
   }
 
   // Получение заголовков для запросов
@@ -148,16 +152,23 @@ export class MarzbanAPI {
     };
   }
 
-  // Получение пользователя по имени пользователя
-  async getUser(username: string): Promise<User | null> {
+  // Метод для получения пользователя по имени
+  async getUser(username: string): Promise<User> {
+    if (!this.isAuthenticated()) {
+      throw new Error('Not authenticated');
+    }
+
     try {
       const response = await axios.get(`${API_BASE_URL}/api/user/${username}`, {
-        headers: this.getHeaders(),
+        headers: {
+          Authorization: `Bearer ${this.token}`
+        }
       });
+
       return response.data;
     } catch (error) {
-      console.error(`Error fetching user ${username}:`, error);
-      return null;
+      console.error('Get user error:', error);
+      throw error;
     }
   }
 
@@ -184,8 +195,14 @@ export class MarzbanAPI {
   }
 
   // Создание нового пользователя
-  async createUser(userData: UserCreate): Promise<User | null> {
+  async createUser(userData: UserCreate, telegramId?: number): Promise<User | null> {
     try {
+      // Если передан telegram ID, добавляем его в заметку
+      if (telegramId) {
+        const notePrefix = userData.note ? `${userData.note}, ` : '';
+        userData.note = `${notePrefix}telegram_id:${telegramId}`;
+      }
+
       const response = await axios.post(`${API_BASE_URL}/api/user`, userData, {
         headers: this.getHeaders(),
       });
@@ -196,16 +213,28 @@ export class MarzbanAPI {
     }
   }
 
-  // Обновление пользователя
-  async updateUser(username: string, userData: UserModify): Promise<User | null> {
+  // Метод для обновления информации о пользователе
+  async updateUser(username: string, userData: Partial<User>): Promise<User> {
+    if (!this.isAuthenticated()) {
+      throw new Error('Not authenticated');
+    }
+
     try {
-      const response = await axios.put(`${API_BASE_URL}/api/user/${username}`, userData, {
-        headers: this.getHeaders(),
-      });
+      const response = await axios.put(
+        `${API_BASE_URL}/api/user/${username}`, 
+        userData,
+        {
+          headers: {
+            Authorization: `Bearer ${this.token}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+
       return response.data;
     } catch (error) {
-      console.error(`Error updating user ${username}:`, error);
-      return null;
+      console.error('Update user error:', error);
+      throw error;
     }
   }
 

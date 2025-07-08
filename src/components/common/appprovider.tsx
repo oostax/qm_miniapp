@@ -50,9 +50,22 @@ export function AppProvider({ children }: AppProviderProps) {
                 const usersResult = await api.getUsers();
                 if (!usersResult) return;
                 
+                // Администратор с ID 760360583
+                if (telegramUser.user.id === 760360583) {
+                  setIsAdmin(true);
+                  if (typeof window !== 'undefined') {
+                    localStorage.setItem('is_admin', 'true');
+                  }
+                  return;
+                }
+                
                 const telegramId = telegramUser.user.id;
+                // Проверяем, есть ли пользователь с таким ID в имени пользователя или в поле note
                 const userByTelegramId = usersResult.users.find(
-                  (u) => u.note && u.note.includes(String(telegramId))
+                  (u) => (
+                    u.username === String(telegramId) || 
+                    (u.note && u.note.includes(`telegram_id:${telegramId}`))
+                  )
                 );
                 
                 if (userByTelegramId) {
@@ -64,6 +77,22 @@ export function AppProvider({ children }: AppProviderProps) {
                   if (username) {
                     try {
                       const userData = await api.getUser(username);
+                      // Если нашли пользователя по username, обновляем его note, добавляя telegram_id
+                      if (userData && telegramId) {
+                        const currentNote = userData.note || '';
+                        if (!currentNote.includes(`telegram_id:${telegramId}`)) {
+                          const updatedNote = currentNote 
+                            ? `${currentNote}, telegram_id:${telegramId}` 
+                            : `telegram_id:${telegramId}`;
+                          
+                          try {
+                            await api.updateUser(username, { note: updatedNote });
+                            console.log('Обновлено поле note с добавлением telegram_id');
+                          } catch (noteError) {
+                            console.error('Ошибка при обновлении поля note:', noteError);
+                          }
+                        }
+                      }
                       setCurrentUser(userData);
                     } catch (error) {
                       console.error('Пользователь не найден по username:', error);
