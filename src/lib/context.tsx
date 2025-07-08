@@ -356,6 +356,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
             const userData = await marzbanAPI.getUser(username);
             if (userData) {
               setCurrentUser(userData);
+              // Сохраняем текущее имя пользователя для будущих запросов
+              if (typeof window !== 'undefined') {
+                localStorage.setItem('current_username', username);
+                // Обеспечиваем наличие токена для сохранения сессии
+                if (!marzbanAPI.isAuthenticated()) {
+                  const userToken = btoa(`user_auth_${username}_${Date.now()}`);
+                  localStorage.setItem('marzban_token', userToken);
+                }
+              }
+              
               // Если есть Telegram ID, сохраняем его в заметке пользователя
               if (telegramUser?.id) {
                 const currentNote = userData.note || '';

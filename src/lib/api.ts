@@ -151,6 +151,12 @@ export class MarzbanAPI {
         // Сохраняем имя пользователя для последующих запросов
         if (typeof window !== 'undefined') {
           localStorage.setItem('current_username', username);
+          
+          // Создаем простой токен для обычных пользователей, чтобы сохранить состояние авторизации
+          const userToken = btoa(`user_auth_${username}_${Date.now()}`);
+          this.token = userToken;
+          localStorage.setItem('marzban_token', this.token);
+          debugLog('Создан и сохранен токен авторизации для обычного пользователя');
         }
         
         return true;
@@ -538,6 +544,26 @@ export class MarzbanAPI {
   async getUserSubscriptionInfo(username: string): Promise<User | null> {
     try {
       debugLog('Запрос данных подписки для пользователя:', username);
+      
+      // Проверяем, есть ли уже токен
+      if (this.token) {
+        debugLog('Используем существующий токен для запроса данных');
+        try {
+          // Пробуем использовать текущий токен
+          const userResponse = await axios.get(`${API_BASE_URL}/api/user/${username}`, {
+            headers: {
+              Authorization: `Bearer ${this.token}`
+            }
+          });
+          
+          if (userResponse.status === 200) {
+            debugLog('Успешно получены данные пользователя с существующим токеном');
+            return userResponse.data;
+          }
+        } catch (tokenError) {
+          debugLog('Существующий токен не сработал, пробуем получить новый');
+        }
+      }
       
       // Получаем учетные данные администратора из переменных окружения
       const adminUsername = process.env.NEXT_PUBLIC_ADMIN_USERNAME || 'admin2';
