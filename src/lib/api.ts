@@ -20,12 +20,22 @@ export interface User {
   inbounds: Record<string, string[]>;
   expire: number | null;
   data_limit: number | null;
-  data_usage: number;
-  status: 'active' | 'disabled' | 'limited' | 'expired';
+  data_limit_reset_strategy: string;
+  used_traffic: number;
+  lifetime_used_traffic: number;
+  status: 'active' | 'disabled' | 'limited' | 'expired' | 'on_hold';
   created_at: string;
   links: string[];
   subscription_url: string;
   note: string | null;
+  sub_updated_at: string | null;
+  sub_last_user_agent: string | null;
+  online_at: string | null;
+  on_hold_expire_duration: number | null;
+  on_hold_timeout: string | null;
+  excluded_inbounds: Record<string, unknown>;
+  // Для обратной совместимости
+  data_usage?: number;
 }
 
 export interface UserCreate {

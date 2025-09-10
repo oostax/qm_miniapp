@@ -1,407 +1,567 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useTelegramUser, useTelegramWebApp } from '@/lib/telegram';
-import { useApp } from '@/lib/context';
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { BandwidthUsage } from '@/components/BandwidthUsage';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useApp } from '../../lib/context';
+import { Shield, AlertCircle, Settings, ChevronRight, Copy, ExternalLink } from 'lucide-react';
+import { Button } from '../../components/ui/button';
+import { formatBytes, getDaysLeft, formatDaysLeft, getDayWord } from '../../lib/utils';
 import { toast } from 'sonner';
-import { FaUserCircle, FaUnlock, FaTelegramPlane } from 'react-icons/fa';
-import { LuLoader } from 'react-icons/lu';
+import { motion } from 'framer-motion';
+import { EconomicalGamification } from '../../components/gamification/economical-gamification';
+import { User } from '../../lib/api';
 
 export default function Account() {
-  const { isAuthenticated, currentUser, loading, login, refreshUserData } = useApp();
-  const { user: telegramUser } = useTelegramUser();
-  const { webApp } = useTelegramWebApp();
-  
-  const [username, setUsername] = useState<string>('');
-  const [telegramId, setTelegramId] = useState<string>('');
-  const [authLoading, setAuthLoading] = useState<boolean>(false);
-  const [authMode, setAuthMode] = useState<'username' | 'telegramId'>('username');
-  const [showAuthForm, setShowAuthForm] = useState<boolean>(false);
-  
-  // Обработка автоматического входа
-  useEffect(() => {
-    // Показываем форму авторизации только если:
-    // 1. Не идет процесс автоматической авторизации (loading === false)
-    // 2. Пользователь не аутентифицирован
-    // 3. Прошло 2 секунды после загрузки (даем меньше времени для автовхода)
-    const timer = setTimeout(() => {
-      if (!isAuthenticated && !loading) {
-        setShowAuthForm(true);
-        console.log('Показываем форму авторизации, автоматическая авторизация не удалась');
-      }
-    }, 2000); // Уменьшаем время ожидания с 3000 до 2000 мс
-    
-    return () => clearTimeout(timer);
-  }, [isAuthenticated, loading]);
+  const router = useRouter();
+  const { isAuthenticated, currentUser, loading, userDataLoading } = useApp();
+  const [redirectTimer, setRedirectTimer] = useState(5);
 
-  // Обновляем username из telegramUser при монтировании
+  // Таймер для перенаправления
   useEffect(() => {
-    if (telegramUser?.username && !username) {
-      setUsername(telegramUser.username);
+    let timer: NodeJS.Timeout;
+
+    if (!loading && !isAuthenticated && redirectTimer > 0) {
+      timer = setTimeout(() => {
+        setRedirectTimer(prev => prev - 1);
+      }, 1000);
+    } else if (!loading && !isAuthenticated && redirectTimer === 0) {
+      router.push('/login');
     }
-    if (telegramUser?.id) {
-      setTelegramId(telegramUser.id.toString());
-    }
-  }, [telegramUser, username]);
-  
-  // Обработчик для формы авторизации
-  const handleAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    setAuthLoading(true);
-    console.log(`Попытка авторизации: режим=${authMode}, username=${username}, telegramId=${telegramId}`);
-    
-    try {
-      let loginSuccess = false;
-      let currentUsername = '';
-      
-      if (authMode === 'username') {
-        // Вход по имени пользователя
-        console.log(`Выполняем вход по имени пользователя: ${username}`);
-        currentUsername = username;
-        loginSuccess = await login(username);
-        console.log(`Результат входа по имени пользователя: ${loginSuccess ? 'успешно' : 'неудачно'}`);
-        
-        // Если авторизация успешна и у пользователя есть Telegram ID, связываем их
-        if (loginSuccess && telegramUser?.id) {
-          try {
-            // Отправляем запрос на API для связывания имени пользователя с Telegram ID
-            console.log(`Связываем пользователя ${username} с Telegram ID: ${telegramUser.id}`);
-            const linkResponse = await fetch('/api/linkTelegramId', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ 
-                username: username,
-                telegramId: telegramUser.id 
-              }),
-            });
-            
-            if (linkResponse.ok) {
-              console.log(`Успешно связан пользователь ${username} с Telegram ID: ${telegramUser.id}`);
-            } else {
-              console.error('Не удалось связать пользователя с Telegram ID');
-            }
-          } catch (linkError) {
-            console.error('Ошибка при связывании пользователя с Telegram ID:', linkError);
-          }
-        }
-      } else {
-        // Вход по Telegram ID
-        if (telegramId && !isNaN(Number(telegramId))) {
-          // Если форма отправлена с корректным ID, пытаемся найти пользователя по ID
-          console.log(`Выполняем поиск пользователя по Telegram ID: ${telegramId}`);
-          const response = await fetch('/api/findUserByTelegramId', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ telegramId: Number(telegramId) }),
-          });
-          
-          const data = await response.json();
-          
-          if (data?.username) {
-            console.log(`Найден пользователь по Telegram ID: ${data.username}`);
-            currentUsername = data.username;
-            loginSuccess = await login(data.username);
-            console.log(`Результат входа по найденному имени: ${loginSuccess ? 'успешно' : 'неудачно'}`);
-          } else {
-            console.log('Пользователь с указанным Telegram ID не найден');
-            toast.error('Пользователь с указанным Telegram ID не найден');
-          }
-        } else {
-          console.log('Введен некорректный Telegram ID');
-          toast.error('Введите корректный Telegram ID');
-        }
-      }
-      
-      if (loginSuccess) {
-        console.log('Авторизация успешна, скрываем форму авторизации');
-        setShowAuthForm(false);
-        
-        // Если пользователь не админ и нет текущего пользователя (возможно, не произошла загрузка данных),
-        // попробуем явно получить данные подписки
-        if (!currentUser && !loading && currentUsername) {
-          console.log(`Дополнительный запрос данных о подписке для: ${currentUsername}`);
-          
-          try {
-            const response = await fetch('/api/getSubscription', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ username: currentUsername }),
-            });
-            
-            if (response.ok) {
-              const subscriptionData = await response.json();
-              console.log('Получены данные о подписке:', subscriptionData);
-              // Вызываем обновление данных пользователя
-              refreshUserData();
-            } else {
-              console.error('Ошибка при получении данных подписки через API');
-            }
-          } catch (subscriptionError) {
-            console.error('Ошибка при запросе данных подписки:', subscriptionError);
-          }
-        }
-      } else {
-        console.log('Авторизация не удалась, но ошибки не возникло');
-        toast.error('Не удалось войти с указанными данными');
-      }
-    } catch (error) {
-      console.error('Auth error:', error);
-      toast.error('Ошибка при авторизации');
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-  
-  // Если загрузка
+
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [loading, isAuthenticated, redirectTimer, router]);
+
+  // Если загрузка аутентификации
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center space-y-4 p-8">
-        <div className="flex items-center justify-center">
-          <LuLoader className="h-8 w-8 animate-spin text-indigo-500" />
+      <div className="min-h-screen">
+        <div className="flex flex-col items-center justify-center min-h-screen p-6">
+          <div className="relative">
+            <div className="w-12 h-12 border-2 border-gray-800 border-t-white rounded-full animate-spin"></div>
+            <Shield className="absolute inset-0 m-auto h-5 w-5 text-white" />
+          </div>
+          <p className="mt-6 text-lg font-light text-gray-300">
+            Проверка авторизации
+          </p>
         </div>
-        <p className="text-center text-muted-foreground">
-          Выполняется автоматическая авторизация...
-        </p>
       </div>
     );
   }
 
-  // Если авторизован
-  if (isAuthenticated && currentUser) {
+  // Если загрузка данных пользователя
+  if (isAuthenticated && userDataLoading) {
     return (
-      <div className="container max-w-3xl mx-auto py-8 px-4">
-        <Card className="shadow-md border-opacity-50">
-          <CardHeader>
-            <div className="flex justify-between items-start">
-              <div>
-                <CardTitle className="text-2xl font-bold">
-                  Ваш аккаунт
-                </CardTitle>
-                <CardDescription>
-                  Информация о вашем VPN-аккаунте
-                </CardDescription>
+      <div className="min-h-screen">
+        <div className="flex flex-col items-center justify-center min-h-screen p-6">
+          <div className="relative">
+            <div className="w-12 h-12 border-2 border-gray-800 border-t-white rounded-full animate-spin"></div>
+            <Shield className="absolute inset-0 m-auto h-5 w-5 text-white" />
+          </div>
+          <p className="mt-6 text-lg font-light text-gray-300">
+            Загрузка данных аккаунта
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Если не авторизован
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen">
+        <div className="flex flex-col items-center justify-center min-h-screen p-6">
+          <div className="w-full max-w-sm">
+            <div className="text-center mb-8">
+              <div className="mx-auto w-16 h-16 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center mb-6">
+                <Shield className="h-8 w-8 text-white" />
               </div>
-              <div className="flex items-center bg-primary/10 rounded-full px-3 py-1">
-                <FaUserCircle className="mr-2 text-primary" />
-                <span className="font-medium">{currentUser.username}</span>
-              </div>
+              <h1 className="text-2xl font-light text-white mb-2">Требуется авторизация</h1>
+              <p className="text-gray-400 text-sm">
+                Перенаправление через {redirectTimer} секунд
+              </p>
             </div>
-          </CardHeader>
-          
-          <CardContent className="space-y-6">
-            <BandwidthUsage user={currentUser} className="mb-8" />
-            
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label className="text-muted-foreground">Статус</Label>
-                <div className="font-medium">
-                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                    currentUser.status === 'active' 
-                      ? 'bg-green-100 text-green-800 dark:bg-green-800 dark:text-green-100' 
-                      : 'bg-red-100 text-red-800 dark:bg-red-800 dark:text-red-100'
-                  }`}>
-                    {currentUser.status === 'active' ? 'Активен' : 'Неактивен'}
+            <Button
+              onClick={() => router.push('/login')}
+              className="w-full h-12 bg-white text-black hover:bg-gray-100 font-medium rounded-xl"
+            >
+              Войти в аккаунт
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Если нет данных пользователя и загрузка завершена
+  if (isAuthenticated && !userDataLoading && !currentUser) {
+    return (
+      <div className="min-h-screen">
+        <div className="flex flex-col items-center justify-center min-h-screen p-6">
+          <div className="w-full max-w-sm text-center">
+            <AlertCircle className="mx-auto h-12 w-12 text-red-400 mb-6" />
+            <h1 className="text-xl font-light text-white mb-2">Данные недоступны</h1>
+            <p className="text-gray-400 text-sm mb-8">
+              Не удалось загрузить информацию о пользователе
+            </p>
+            <div className="space-y-3">
+              <Button onClick={() => window.location.reload()} variant="outline" className="w-full h-12 border-white/20 text-white hover:bg-white/5 rounded-xl">
+                Обновить
+              </Button>
+              <Button onClick={() => router.push('/login')} className="w-full h-12 bg-white text-black hover:bg-gray-100 rounded-xl">
+                Войти заново
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Основная страница аккаунта
+  return <PremiumAccountPage currentUser={currentUser!} />;
+}
+
+// Премиальная страница аккаунта
+function PremiumAccountPage({ currentUser }: { currentUser: User }) {
+  const router = useRouter();
+
+  // Вычисляем данные пользователя
+  const usedTraffic = currentUser.used_traffic ?? currentUser.data_usage ?? 0;
+  const dataLimit = currentUser.data_limit ?? 0;
+  const dataUsagePercent = dataLimit > 0 ? Math.min((usedTraffic / dataLimit) * 100, 100) : 0;
+  // Проверяем на бесконечную подписку
+  const hasInfiniteSubscription = !currentUser.expire ||
+    currentUser.expire > 2000000000 || // Unix timestamp в секундах > 2033 год
+    currentUser.expire > 2000000000000; // Unix timestamp в миллисекундах > 2033 год
+  const daysLeft = hasInfiniteSubscription ? null : getDaysLeft((currentUser.expire || 0) * 1000);
+  const isExpired = hasInfiniteSubscription ? false : (currentUser.expire ? (currentUser.expire * 1000 < Date.now()) : false);
+  const isActive = currentUser.status === 'active' && !isExpired;
+
+  return (
+    <motion.div
+      className="min-h-screen text-white"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.6 }}
+    >
+      {/* Современный header с улучшенной композицией */}
+      <div className="relative overflow-hidden">
+        {/* Тонкие декоративные элементы без подложки */}
+        <div className="absolute inset-0">
+          <motion.div
+            className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-bl from-white/5 to-transparent rounded-full blur-3xl transform translate-x-20 -translate-y-20"
+            animate={{
+              x: [20, 40, 20],
+              y: [-20, -40, -20],
+              scale: [1, 1.1, 1]
+            }}
+            transition={{
+              duration: 8,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+          <motion.div
+            className="absolute bottom-0 left-0 w-32 h-32 bg-gradient-to-tr from-white/3 to-transparent rounded-full blur-2xl transform -translate-x-16 translate-y-16"
+            animate={{
+              x: [-16, -32, -16],
+              y: [16, 32, 16],
+              scale: [1, 0.9, 1]
+            }}
+            transition={{
+              duration: 6,
+              repeat: Infinity,
+              ease: "easeInOut"
+            }}
+          />
+        </div>
+
+        <motion.div
+          className="relative px-6 py-10"
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.8, delay: 0.2 }}
+        >
+          {/* Верхняя строка - имя и настройки */}
+          <div className="flex items-start justify-between mb-8">
+            <motion.div
+              className="space-y-3"
+              initial={{ x: -20, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              transition={{ duration: 0.6, delay: 0.4 }}
+            >
+              <motion.h1
+                className="text-4xl font-light tracking-wide bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent"
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.8, delay: 0.6 }}
+              >
+                {currentUser.username}
+              </motion.h1>
+              <motion.div
+                className="flex items-center space-x-3"
+                initial={{ y: 10, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: 0.6, delay: 0.8 }}
+              >
+                <div className="flex items-center space-x-2 bg-white/5 backdrop-blur-sm border border-white/10 rounded-full px-3 py-1.5">
+                  <motion.div
+                    className={`w-2 h-2 rounded-full ${isActive ? 'bg-green-400' : 'bg-red-400'}`}
+                    animate={isActive ? {
+                      scale: [1, 1.2, 1],
+                      opacity: [1, 0.7, 1]
+                    } : {}}
+                    transition={{
+                      duration: 2,
+                      repeat: Infinity,
+                      ease: "easeInOut"
+                    }}
+                  />
+                  <span className="text-white/70 text-xs font-medium tracking-wide">
+                    {isActive ? 'АКТИВЕН' : 'НЕАКТИВЕН'}
                   </span>
                 </div>
-              </div>
-              
-              <div className="space-y-2">
-                <Label className="text-muted-foreground">Истекает</Label>
-                <div className="font-medium">
-                  {currentUser.expire 
-                    ? new Date(currentUser.expire * 1000).toLocaleDateString()
-                    : 'Никогда'}
-                </div>
-              </div>
-            </div>
-            
-            <Tabs defaultValue="subscription" className="w-full">
-              <TabsList className="grid grid-cols-2">
-                <TabsTrigger value="subscription">Подписка</TabsTrigger>
-                <TabsTrigger value="instructions">Инструкции</TabsTrigger>
-              </TabsList>
-              
-              <TabsContent value="subscription" className="space-y-4">
-                <div className="mt-6">
-                  <Label htmlFor="subscription-link">Ссылка на подписку</Label>
-                  <div className="mt-1 flex">
-                    <Input 
-                      id="subscription-link"
-                      readOnly
-                      value={currentUser.subscription_url}
-                      className="flex-grow"
-                    />
-                    <Button
-                      type="button"
-                      className="ml-2"
-                      onClick={() => {
-                        navigator.clipboard.writeText(currentUser.subscription_url);
-                        toast.success('Ссылка скопирована');
-                      }}
-                    >
-                      Копировать
-                    </Button>
-                  </div>
-                </div>
-              </TabsContent>
-              
-              <TabsContent value="instructions" className="space-y-4">
-                <div className="space-y-4">
-                  <p>Для настройки VPN следуйте инструкциям:</p>
-                  <ol className="list-decimal pl-5 space-y-2">
-                    <li>Скачайте приложение V2rayNG из Play Market или App Store</li>
-                    <li>Откройте приложение и нажмите на значок "+" в правом верхнем углу</li>
-                    <li>Выберите "Импорт конфигурации из буфера обмена"</li>
-                    <li>Вставьте скопированную ссылку на подписку</li>
-                    <li>Нажмите кнопку подключения внизу экрана</li>
-                  </ol>
-                </div>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-          
-          <CardFooter className="justify-between">
-            <Button
-              variant="outline"
-              onClick={refreshUserData}
+                {currentUser.online_at && (
+                  <motion.div
+                    className="text-white/50 text-xs"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: 1 }}
+                  >
+                    Онлайн {new Date(currentUser.online_at).toLocaleTimeString('ru-RU', {
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}
+                  </motion.div>
+                )}
+              </motion.div>
+            </motion.div>
+
+            {/* Кнопка настроек с улучшенным дизайном */}
+            <motion.div
+              className="flex flex-col items-end space-y-2"
+              initial={{ x: 20, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              transition={{ duration: 0.6, delay: 0.4 }}
             >
-              Обновить данные
-            </Button>
-            <Button
-              variant="default"
-              onClick={() => {
-                if (webApp?.openTelegramLink) {
-                  webApp.openTelegramLink('https://t.me/qmvpn_bot');
-                } else {
-                  window.open('https://t.me/qmvpn_bot', '_blank');
-                }
+              <motion.div
+                whileHover={{ scale: 1.05, rotate: 90 }}
+                whileTap={{ scale: 0.95 }}
+                transition={{ duration: 0.2 }}
+              >
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="text-white/50 hover:text-white hover:bg-white/10 rounded-2xl w-12 h-12 backdrop-blur-sm border border-white/10 hover:border-white/20 transition-all duration-300"
+                  onClick={() => router.push('/settings')}
+                >
+                  <Settings className="h-5 w-5" />
+                </Button>
+              </motion.div>
+            </motion.div>
+          </div>
+        </motion.div>
+      </div>
+
+      <motion.div
+        className="px-6 pb-24 space-y-6"
+        initial={{ y: 30, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.8, delay: 0.3 }}
+      >
+        {/* Основная информация о подписке */}
+        <motion.div
+          className="bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-sm border border-white/20 rounded-3xl p-6"
+          initial={{ scale: 0.95, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 0.6, delay: 0.5 }}
+          whileHover={{ scale: 1.02 }}
+        >
+          {/* Заголовок с статусом */}
+          <motion.div
+            className="text-center mb-6"
+            initial={{ y: 20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ duration: 0.6, delay: 0.7 }}
+          >
+            <motion.h2
+              className="text-xl font-medium text-white mb-1"
+              initial={{ scale: 0.9 }}
+              animate={{ scale: 1 }}
+              transition={{ duration: 0.5, delay: 0.8 }}
+            >
+              {hasInfiniteSubscription ? 'Безлимитная подписка' :
+                isActive ? 'Активная подписка' :
+                  isExpired ? 'Подписка истекла' : 'Подписка неактивна'}
+            </motion.h2>
+            {!hasInfiniteSubscription && isActive && daysLeft !== null && daysLeft <= 7 && (
+              <motion.p
+                className="text-yellow-400 text-sm"
+                initial={{ opacity: 0 }}
+                animate={{
+                  opacity: 1,
+                  scale: [1, 1.05, 1],
+                }}
+                transition={{
+                  opacity: { delay: 1 },
+                  scale: { duration: 2, repeat: Infinity, ease: "easeInOut" }
+                }}
+              >
+                ⚠️ Осталось {daysLeft} {getDayWord(daysLeft)}
+              </motion.p>
+            )}
+          </motion.div>
+
+          {/* Ключевые метрики */}
+          <motion.div
+            className="grid grid-cols-3 gap-4 mb-6"
+            initial={{ y: 20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ duration: 0.6, delay: 0.9 }}
+          >
+            <motion.div
+              className="text-center p-4 bg-white/5 rounded-2xl border border-white/10"
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.5, delay: 1.0 }}
+              whileHover={{ scale: 1.05, y: -2 }}
+            >
+              <motion.div
+                className="text-lg font-medium text-white"
+                initial={{ y: 10, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: 0.4, delay: 1.2 }}
+              >
+                {formatBytes(usedTraffic)}
+              </motion.div>
+              <div className="text-xs text-white/60 mt-1">Использовано</div>
+            </motion.div>
+            <motion.div
+              className="text-center p-4 bg-white/5 rounded-2xl border border-white/10"
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.5, delay: 1.1 }}
+              whileHover={{ scale: 1.05, y: -2 }}
+            >
+              <motion.div
+                className="text-lg font-medium text-white"
+                initial={{ y: 10, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: 0.4, delay: 1.3 }}
+              >
+                {dataLimit > 0 ? formatBytes(dataLimit) : '∞'}
+              </motion.div>
+              <div className="text-xs text-white/60 mt-1">Лимит</div>
+            </motion.div>
+            <motion.div
+              className="text-center p-4 bg-white/5 rounded-2xl border border-white/10"
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.5, delay: 1.2 }}
+              whileHover={{ scale: 1.05, y: -2 }}
+            >
+              <motion.div
+                className="text-lg font-medium text-white"
+                initial={{ y: 10, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: 0.4, delay: 1.4 }}
+              >
+                {formatDaysLeft(daysLeft, hasInfiniteSubscription)}
+              </motion.div>
+              <div className="text-xs text-white/60 mt-1">Дней осталось</div>
+            </motion.div>
+          </motion.div>
+
+          {/* Прогресс трафика (только если есть лимит) */}
+          {dataLimit > 0 && (
+            <motion.div
+              className="mb-6"
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ duration: 0.6, delay: 1.3 }}
+            >
+              <motion.div
+                className="flex justify-between text-sm mb-2"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 1.5 }}
+              >
+                <span className="text-white/60">Использование</span>
+                <motion.span
+                  className={`font-medium ${dataUsagePercent > 90 ? 'text-red-400' :
+                    dataUsagePercent > 70 ? 'text-yellow-400' : 'text-green-400'
+                    }`}
+                  initial={{ scale: 0.8 }}
+                  animate={{ scale: 1 }}
+                  transition={{ delay: 1.6 }}
+                >
+                  {Math.round(dataUsagePercent)}%
+                </motion.span>
+              </motion.div>
+              <div className="w-full bg-white/10 rounded-full h-2">
+                <motion.div
+                  className={`h-2 rounded-full ${dataUsagePercent > 90 ? 'bg-red-400' :
+                    dataUsagePercent > 70 ? 'bg-yellow-400' : 'bg-green-400'
+                    }`}
+                  initial={{ width: 0 }}
+                  animate={{ width: `${Math.min(dataUsagePercent, 100)}%` }}
+                  transition={{ duration: 1.5, delay: 1.7, ease: "easeOut" }}
+                />
+              </div>
+            </motion.div>
+          )}
+
+          {/* Предупреждение о скором истечении */}
+          {!hasInfiniteSubscription && daysLeft !== null && daysLeft <= 7 && daysLeft > 0 && (
+            <motion.div
+              className="text-center p-3 bg-yellow-400/10 border border-yellow-400/20 rounded-xl mb-4"
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{
+                scale: [1, 1.02, 1],
+                opacity: 1,
+                borderColor: ['rgba(251, 191, 36, 0.2)', 'rgba(251, 191, 36, 0.4)', 'rgba(251, 191, 36, 0.2)']
+              }}
+              transition={{
+                scale: { duration: 2, repeat: Infinity, ease: "easeInOut" },
+                opacity: { duration: 0.5, delay: 1.8 },
+                borderColor: { duration: 2, repeat: Infinity, ease: "easeInOut" }
               }}
             >
-              Тех. поддержка
-            </Button>
-          </CardFooter>
-        </Card>
-      </div>
-    );
-  }
-
-  // Форма авторизации
-  return (
-    <div className="container max-w-md mx-auto py-8 px-4">
-      {!showAuthForm ? (
-        <div className="flex flex-col items-center justify-center space-y-4 p-8">
-          <div className="flex items-center justify-center">
-            <LuLoader className="h-8 w-8 animate-spin text-indigo-500" />
-          </div>
-          <p className="text-center font-medium mb-2">
-            Выполняется автоматическая авторизация
-          </p>
-          <p className="text-center text-sm text-muted-foreground">
-            Пожалуйста, подождите. Система проверяет ваш аккаунт...
-          </p>
-        </div>
-      ) : (
-        <Card className="shadow-md border-opacity-50">
-          <CardHeader>
-            <CardTitle className="text-2xl font-bold text-center">Вход в аккаунт</CardTitle>
-            <CardDescription className="text-center">
-              {webApp ? 
-                "Продолжите, чтобы получить доступ к вашему VPN" : 
-                "Войдите с помощью вашего Telegram аккаунта"}
-            </CardDescription>
-          </CardHeader>
-          
-          <CardContent>
-            <Tabs value={authMode} onValueChange={(value) => setAuthMode(value as 'username' | 'telegramId')}>
-              <TabsList className="grid grid-cols-2 mb-4">
-                <TabsTrigger value="username" className="flex items-center gap-2">
-                  <FaUserCircle />
-                  <span>Логин</span>
-                </TabsTrigger>
-                <TabsTrigger value="telegramId" className="flex items-center gap-2">
-                  <FaTelegramPlane />
-                  <span>Telegram ID</span>
-                </TabsTrigger>
-              </TabsList>
-              
-              <form onSubmit={handleAuth} className="space-y-4">
-                <TabsContent value="username">
-                  <div className="space-y-2">
-                    <Label htmlFor="username">Логин</Label>
-                    <Input
-                      id="username"
-                      type="text"
-                      placeholder="Ваш логин от VPN"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      required
-                    />
-                    <p className="text-sm text-muted-foreground">
-                      Обычно логином является ваш Telegram username (без @)
-                    </p>
-                  </div>
-                </TabsContent>
-                
-                <TabsContent value="telegramId">
-                  <div className="space-y-2">
-                    <Label htmlFor="telegramId">Telegram ID</Label>
-                    <Input
-                      id="telegramId"
-                      type="text"
-                      placeholder="Ваш числовой ID в Telegram"
-                      value={telegramId}
-                      onChange={(e) => setTelegramId(e.target.value)}
-                      required
-                    />
-                    <p className="text-sm text-muted-foreground">
-                      Найти свой ID можно в боте @userinfobot
-                    </p>
-                  </div>
-                </TabsContent>
-                
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={authLoading}
-                >
-                  {authLoading ? (
-                    <>
-                      <LuLoader className="mr-2 h-4 w-4 animate-spin" />
-                      Вход...
-                    </>
-                  ) : (
-                    <>
-                      <FaUnlock className="mr-2 h-4 w-4" />
-                      Войти
-                    </>
-                  )}
-                </Button>
-              </form>
-            </Tabs>
-          </CardContent>
-          
-          <CardFooter className="flex flex-col items-center text-center">
-            <p className="text-sm text-muted-foreground">
-              По всем вопросам обращайтесь в{" "}
-              <a 
-                href="https://t.me/qmvpn_bot" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="text-primary hover:underline"
+              <p className="text-yellow-400 text-sm font-medium mb-2">Подписка скоро истечет</p>
+              <motion.div
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
               >
-                техническую поддержку
-              </a>
-            </p>
-          </CardFooter>
-        </Card>
-      )}
-    </div>
+                <Button
+                  size="sm"
+                  className="bg-yellow-500 hover:bg-yellow-600 text-black"
+                  onClick={() => router.push('/shop')}
+                >
+                  Продлить
+                </Button>
+              </motion.div>
+            </motion.div>
+          )}
+
+          {/* Ссылка подписки */}
+          {currentUser.subscription_url && (
+            <motion.div
+              className="p-4 bg-white/5 rounded-2xl border border-white/10"
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ duration: 0.6, delay: 1.9 }}
+              whileHover={{ scale: 1.02 }}
+            >
+              <div className="flex justify-between items-center mb-3">
+                <span className="text-white/80 text-sm font-medium">Ссылка подписки</span>
+                <span className="text-green-400 text-xs">Активна</span>
+              </div>
+              <p className="text-white/50 text-xs font-mono break-all mb-3 bg-black/20 p-2 rounded-lg">
+                {currentUser.subscription_url}
+              </p>
+              <motion.div
+                className="flex gap-2"
+                initial={{ y: 10, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ delay: 2.1 }}
+              >
+                <motion.div
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="flex-1"
+                >
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-white/60 hover:text-white text-xs w-full"
+                    onClick={() => {
+                      navigator.clipboard.writeText(currentUser.subscription_url);
+                      toast.success('Скопировано');
+                    }}
+                  >
+                    <Copy className="h-3 w-3 mr-1" />
+                    Копировать
+                  </Button>
+                </motion.div>
+                <motion.div
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="flex-1"
+                >
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-white/60 hover:text-white text-xs w-full"
+                    onClick={() => window.open(currentUser.subscription_url, '_blank')}
+                  >
+                    <ExternalLink className="h-3 w-3 mr-1" />
+                    Открыть
+                  </Button>
+                </motion.div>
+              </motion.div>
+            </motion.div>
+          )}
+        </motion.div>
+
+        {/* Полная функциональная система геймификации */}
+        <motion.div
+          initial={{ y: 30, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.8, delay: 0.8 }}
+        >
+          <EconomicalGamification
+            currentUser={currentUser}
+            onUserUpdate={() => {
+              // Обновляем данные пользователя после получения награды
+              window.location.reload();
+            }}
+          />
+        </motion.div>
+
+        {/* Действия */}
+        <motion.div
+          className="space-y-4"
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.6, delay: 1.0 }}
+        >
+          {!isActive && (
+            <motion.div
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+            >
+              <Button
+                className="w-full h-14 bg-white text-black hover:bg-gray-100 font-medium rounded-2xl text-base"
+                onClick={() => router.push('/shop')}
+              >
+                {isExpired ? 'Продлить подписку' : 'Активировать аккаунт'}
+                <motion.div
+                  animate={{ x: [0, 4, 0] }}
+                  transition={{ duration: 1.5, repeat: Infinity }}
+                >
+                  <ChevronRight className="ml-2 h-5 w-5" />
+                </motion.div>
+              </Button>
+            </motion.div>
+          )}
+
+          <motion.div
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+          >
+            <Button
+              variant="outline"
+              className="w-full h-12 border-white/20 text-white hover:bg-white/5 font-light rounded-2xl"
+              onClick={() => window.open('https://t.me/oostax', '_blank')}
+            >
+              Поддержка
+              <ExternalLink className="ml-2 h-4 w-4" />
+            </Button>
+          </motion.div>
+        </motion.div>
+      </motion.div>
+    </motion.div>
   );
 }

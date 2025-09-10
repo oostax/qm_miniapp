@@ -26,7 +26,7 @@ export function BandwidthUsage({ user, className = '' }: BandwidthUsageProps) {
   useEffect(() => {
     // Рассчитываем процент использованного трафика
     if (user.data_limit) {
-      const used = (user.data_usage / user.data_limit) * 100;
+      const used = ((user.data_usage || 0) / user.data_limit) * 100;
       setPercentage(Math.min(used, 100));
     } else {
       setPercentage(0); // Если нет лимита, показываем 0%
@@ -39,9 +39,9 @@ export function BandwidthUsage({ user, className = '' }: BandwidthUsageProps) {
         <span className="text-muted-foreground">Использовано трафика</span>
         <span className="font-medium">
           {user.data_limit ? (
-            `${formatBytes(user.data_usage)} из ${formatBytes(user.data_limit)}`
+            `${formatBytes(user.data_usage || 0)} из ${formatBytes(user.data_limit)}`
           ) : (
-            `${formatBytes(user.data_usage)} / безлимитно`
+            `${formatBytes(user.data_usage || 0)} / безлимитно`
           )}
         </span>
       </div>
@@ -50,7 +50,7 @@ export function BandwidthUsage({ user, className = '' }: BandwidthUsageProps) {
       
       <div className="text-xs text-right text-muted-foreground">
         {user.data_limit ? (
-          `Осталось: ${formatBytes(Math.max(0, user.data_limit - user.data_usage))}`
+          `Осталось: ${formatBytes(Math.max(0, user.data_limit - (user.data_usage || 0)))}`
         ) : (
           'Безлимитный тариф'
         )}

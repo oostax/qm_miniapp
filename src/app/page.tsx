@@ -2,9 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useApp } from '@/lib/context';
-import { Shield, Server, Globe, Zap, Lock, Clock, Users, TrendingUp, ArrowRight, Check, Star, Quote, Sparkles, Crown } from 'lucide-react';
-import { UserDetails } from '@/components/user/userdetails';
-import { UserAchievements } from '@/components/gamification/userachievements';
+import { Shield, Globe, Zap, Lock, Clock, Users, ArrowRight, Check, Star, Quote, Sparkles, Crown } from 'lucide-react';
+// import { UserDetails } from '@/components/user/userdetails';
+// import { UserAchievements } from '@/components/gamification/userachievements';
 import { Separator } from '@/components/ui/separator';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { motion, AnimatePresence, Variants } from 'framer-motion';
@@ -12,8 +12,8 @@ import { useState, useEffect, useRef } from 'react';
 import { useTelegramWebApp } from '@/lib/telegram';
 import { Card } from '@/components/common/card';
 import { Button } from '@/components/common/button';
-import { TextShimmer } from '@/components/common/textshimmer';
-import { Particles } from '@/components/common/particles';
+// import { TextShimmer } from '@/components/common/textshimmer';
+// import { Particles } from '@/components/common/particles';
 
 // Компонент для анимированного текста
 interface AnimatedTextCycleProps {
@@ -220,9 +220,61 @@ export default function Home() {
           <Shield className="h-8 w-8 animate-pulse text-indigo-400" />
             </div>
           ) : isAuthenticated && currentUser ? (
-            <div className="space-y-6">
-              <UserDetails />
-              <UserAchievements />
+            <div className="text-center py-12">
+              <motion.div 
+                className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-white/[0.08] border border-white/[0.15] backdrop-blur-sm mb-6"
+                whileHover={{ scale: 1.05, borderColor: "rgba(255, 255, 255, 0.3)" }}
+              >
+                <Shield className="h-4 w-4 text-green-400" />
+                <span className="text-sm font-medium text-white/80">
+                  Добро пожаловать, {currentUser.username}!
+                </span>
+                <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
+              </motion.div>
+              
+              <motion.h1 
+                className="text-3xl sm:text-4xl font-bold mb-6 tracking-tight"
+                variants={fadeIn}
+              >
+                <span className="bg-clip-text text-transparent bg-gradient-to-r from-white to-white/80">
+                  Ваш VPN активен
+                </span>
+              </motion.h1>
+              
+              <motion.p 
+                className="text-lg text-white/60 max-w-2xl mx-auto leading-relaxed mb-8"
+                variants={fadeIn}
+              >
+                Статус: <span className={`font-medium ${currentUser.status === 'active' ? 'text-green-400' : 'text-red-400'}`}>
+                  {currentUser.status === 'active' ? 'Активен' : 'Неактивен'}
+                </span>
+                {currentUser.expire && (
+                  <>
+                    <br />
+                    Действует до: <span className="font-medium text-white/80">
+                      {new Date(currentUser.expire * 1000).toLocaleDateString()}
+                    </span>
+                  </>
+                )}
+              </motion.p>
+              
+              <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                <Button 
+                  size="lg" 
+                  variant="primary" 
+                  onClick={() => router.push('/account')}
+                  icon={ArrowRight}
+                >
+                  Перейти в аккаунт
+                </Button>
+                <Button 
+                  size="lg" 
+                  variant="secondary" 
+                  onClick={() => router.push('/help')}
+                >
+                  Инструкции
+                </Button>
+              </div>
             </div>
           ) : (
         <motion.div
@@ -277,10 +329,10 @@ export default function Home() {
               <Button 
                 size="lg" 
                 variant="primary" 
-                onClick={() => router.push('/shop')}
+                onClick={() => router.push('/login')}
                 icon={ArrowRight}
               >
-                Выбрать тариф
+                Войти или купить VPN
               </Button>
               <Button 
                 size="lg" 
@@ -374,26 +426,31 @@ export default function Home() {
                 className="flex flex-wrap items-center justify-center gap-2 bg-white/[0.08] backdrop-blur-xl rounded-2xl border border-white/[0.15] p-2 max-w-2xl"
                 variants={fadeIn}
               >
-                {['1 месяц', '3 месяца', '6 месяцев', '1 год'].map((period, index) => (
+                {[
+                  { name: '1 месяц', discount: 0 },
+                  { name: '3 месяца', discount: 7 },
+                  { name: '6 месяцев', discount: 16 },
+                  { name: '1 год', discount: 30 }
+                ].map((period, index) => (
                   <motion.button
-                    key={period}
-                    onClick={() => router.push('/shop')}
+                    key={period.name}
+                    onClick={() => router.push('/login')}
                     className={`relative px-4 py-3 rounded-xl font-medium text-sm transition-all ${
-                      index === 0
+                      index === 3
                         ? 'bg-indigo-500 text-white shadow-lg'
                         : 'text-white/70 hover:text-white hover:bg-white/[0.05]'
                     }`}
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                   >
-                    {period}
-                    {index > 0 && (
+                    {period.name}
+                    {period.discount > 0 && (
                       <motion.div
                         initial={{ opacity: 0, scale: 0 }}
                         animate={{ opacity: 1, scale: 1 }}
                         className="absolute -top-2 -right-2 px-1.5 py-0.5 bg-green-500 text-white text-xs rounded-full"
                       >
-                        -{index * 5 + 10}%
+                        -{period.discount}%
                       </motion.div>
                     )}
                   </motion.button>
@@ -401,45 +458,58 @@ export default function Home() {
               </motion.div>
             </div>
             
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
               {[
                 {
-                  name: "Базовый",
-                  subtitle: "Для начинающих",
-                  price: "299",
+                  name: "1 месяц",
+                  subtitle: "Попробовать",
+                  price: "179",
                   oldPrice: "",
                   period: "месяц",
-                  features: ["1 устройство", "50 GB трафика", "Базовая поддержка", "Без логов"],
+                  features: ["Безлимитный трафик", "Все устройства", "Высокая скорость", "Без логов"],
                   popular: false,
                   icon: Zap,
                   gradient: "from-blue-500/20 to-cyan-500/20",
                   borderGradient: "from-blue-400 to-cyan-400"
                 },
                 {
-                  name: "Премиум",
-                  subtitle: "Самый популярный",
+                  name: "3 месяца",
+                  subtitle: "Выгодно",
                   price: "499",
-                  oldPrice: "599",
-                  period: "месяц",
-                  features: ["5 устройств", "150 GB трафика", "Приоритетная поддержка", "Kill Switch", "Без рекламы"],
-                  popular: true,
+                  oldPrice: "537",
+                  period: "3 мес",
+                  features: ["Безлимитный трафик", "Все устройства", "Высокая скорость", "Без логов"],
+                  popular: false,
                   icon: Crown,
-                  gradient: "from-indigo-500/20 to-purple-500/20",
-                  borderGradient: "from-indigo-400 to-purple-400",
-                  badge: "Популярный"
+                  gradient: "from-green-500/20 to-emerald-500/20",
+                  borderGradient: "from-green-400 to-emerald-400",
+                  badge: "Скидка 7%"
                 },
                 {
-                  name: "Семейный",
-                  subtitle: "Для всей семьи",
-                  price: "799",
-                  oldPrice: "",
-                  period: "месяц",
-                  features: ["10 устройств", "Безлимитный трафик", "24/7 поддержка", "Все функции", "Семейный контроль"],
+                  name: "6 месяцев",
+                  subtitle: "Популярный",
+                  price: "899",
+                  oldPrice: "1074",
+                  period: "6 мес",
+                  features: ["Безлимитный трафик", "Все устройства", "Высокая скорость", "Без логов"],
                   popular: false,
                   icon: Users,
+                  gradient: "from-indigo-500/20 to-purple-500/20",
+                  borderGradient: "from-indigo-400 to-purple-400",
+                  badge: "Скидка 16%"
+                },
+                {
+                  name: "1 год",
+                  subtitle: "Максимальная выгода",
+                  price: "1499",
+                  oldPrice: "2148",
+                  period: "год",
+                  features: ["Безлимитный трафик", "Все устройства", "Высокая скорость", "Без логов"],
+                  popular: true,
+                  icon: Crown,
                   gradient: "from-rose-500/20 to-pink-500/20",
                   borderGradient: "from-rose-400 to-pink-400",
-                  badge: "Семейный"
+                  badge: "Скидка 30%"
                 }
               ].map((plan, index) => (
                 <Card 
@@ -508,6 +578,7 @@ export default function Home() {
                       variant={plan.popular ? "primary" : "secondary"}
                       className="w-full"
                       icon={ArrowRight}
+                      onClick={() => router.push('/login')}
                     >
                       Выбрать план
                     </Button>
@@ -619,7 +690,7 @@ export default function Home() {
                   size="lg"
                   variant="primary"
                   icon={ArrowRight}
-                  onClick={() => router.push('/shop')}
+                  onClick={() => router.push('/login')}
                 >
                     Выбрать тариф
                   </Button>

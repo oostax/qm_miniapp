@@ -92,8 +92,8 @@ export function UserDetails({ userId, onRefresh }: UserDetailsProps) {
   // Форматирование данных
   const usedTraffic = formatBytes(user.data_usage || 0);
   const dataLimit = user.data_limit ? formatBytes(user.data_limit) : 'Безлимитно';
-  const expireDate = user.expire ? formatDate(new Date(user.expire * 1000)) : 'Бессрочно';
-  const createdAt = user.created_at ? formatDate(new Date(Date.parse(user.created_at))) : 'Неизвестно';
+  const expireDate = user.expire ? formatDate(user.expire * 1000) : 'Бессрочно';
+  const createdAt = user.created_at ? formatDate(user.created_at) : 'Неизвестно';
 
   return (
     <>

@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/admin/datatable';
 import { AddUserDialog } from './adduserdialog';
-import { User } from '@/types';
+import { User } from '@/lib/api';
 import { toast } from 'sonner';
 import { formatBytes, formatDate } from '@/lib/utils';
 import { Pencil, Trash2, RefreshCw, Copy } from 'lucide-react';
@@ -22,7 +22,7 @@ export function UserList() {
   useEffect(() => {
     const fetchUsers = async () => {
       if (!isAdmin) return;
-      
+
       try {
         setLoading(true);
         // Проверяем наличие api перед использованием
@@ -56,7 +56,7 @@ export function UserList() {
         toast.error('API не доступен');
         return;
       }
-      
+
       const success = await api.deleteUser(username);
       if (success) {
         toast.success(`Пользователь ${username} удален`);
@@ -88,7 +88,7 @@ export function UserList() {
         toast.error('API не доступен');
         return;
       }
-      
+
       const success = await api.resetUserDataUsage(username);
       if (success) {
         toast.success(`Трафик пользователя ${username} сброшен`);
@@ -106,7 +106,7 @@ export function UserList() {
   // Извлечение Telegram ID из поля note
   const getTelegramId = (note: string | null | undefined): string => {
     if (!note) return '-';
-    
+
     const match = note.match(/telegram_id:(\d+)/);
     if (match && match[1]) {
       return match[1];
@@ -131,9 +131,9 @@ export function UserList() {
       header: 'Использовано',
       cell: ({ row }) => (
         <div className="flex items-center">
-          {row.original.data_limit 
-            ? `${formatBytes(row.original.data_usage)} / ${formatBytes(row.original.data_limit)}` 
-            : formatBytes(row.original.data_usage)}
+          {row.original.data_limit
+            ? `${formatBytes(row.original.data_usage || 0)} / ${formatBytes(row.original.data_limit)}`
+            : formatBytes(row.original.data_usage || 0)}
         </div>
       ),
     },
@@ -151,8 +151,8 @@ export function UserList() {
       header: 'Действия',
       cell: ({ row }) => (
         <div className="flex space-x-2">
-          <Button 
-            variant="ghost" 
+          <Button
+            variant="ghost"
             size="icon"
             onClick={() => handleCopySubscription(row.original.subscription_url)}
             title="Копировать ссылку на подписку"
@@ -160,15 +160,15 @@ export function UserList() {
             <Copy className="h-4 w-4" />
           </Button>
           <Button
-            variant="ghost" 
+            variant="ghost"
             size="icon"
             onClick={() => handleResetTraffic(row.original.username)}
             title="Сбросить трафик"
           >
             <RefreshCw className="h-4 w-4" />
           </Button>
-          <Button 
-            variant="ghost" 
+          <Button
+            variant="ghost"
             size="icon"
             onClick={() => handleDeleteUser(row.original.username)}
             title="Удалить пользователя"
@@ -192,7 +192,7 @@ export function UserList() {
           <CardDescription>Управление пользователями системы</CardDescription>
         </div>
         <div className="flex space-x-2">
-          <Button 
+          <Button
             variant="outline"
             onClick={() => setRefreshKey(prev => prev + 1)}
             disabled={loading}
@@ -204,9 +204,9 @@ export function UserList() {
         </div>
       </CardHeader>
       <CardContent>
-        <DataTable 
-          columns={columns} 
-          data={users} 
+        <DataTable
+          columns={columns}
+          data={users}
           loading={loading}
           searchPlaceholder="Поиск пользователей..."
           searchColumn="username"

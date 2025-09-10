@@ -148,13 +148,13 @@ export function UsersList() {
                         </td>
                         <td className="px-4 py-2">
                           {user.data_limit ? (
-                            <span>{formatBytes(user.data_usage)} / {formatBytes(user.data_limit)}</span>
+                            <span>{formatBytes(user.data_usage || 0)} / {formatBytes(user.data_limit)}</span>
                           ) : (
-                            <span>{formatBytes(user.data_usage)} / ∞</span>
+                            <span>{formatBytes(user.data_usage || 0)} / ∞</span>
                           )}
                         </td>
                         <td className="px-4 py-2">
-                          {user.expire ? formatDate(new Date(user.expire * 1000)) : 'Бессрочно'}
+                          {user.expire ? formatDate(user.expire * 1000) : 'Бессрочно'}
                         </td>
                         <td className="px-4 py-2">
                           <div className="flex items-center gap-2">

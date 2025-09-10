@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { AppProvider } from "@/components/common/appprovider";
+import { AppProvider } from "@/lib/context";
 import { Toaster } from "@/components/ui/toaster";
 import { Navigation } from "@/components/common/navigation";
 import { Background } from "@/components/common/background";

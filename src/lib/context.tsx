@@ -3,11 +3,13 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 import { marzbanAPI, User, SystemStats, MarzbanAPI } from './api';
 import { useTelegramUser, TelegramUser, useTelegramWebApp } from './telegram';
+import { AuthService } from './auth';
 import { toast } from 'sonner';
 import CryptoJS from 'crypto-js';
 
 export interface AppContextType {
   loading: boolean;
+  userDataLoading: boolean;
   isAuthenticated: boolean;
   currentUser: User | null;
   isAdmin: boolean;
@@ -15,16 +17,19 @@ export interface AppContextType {
   systemStats: SystemStats | null;
   api: MarzbanAPI;
   login: (username: string, password?: string) => Promise<boolean>;
+  loginBySubscriptionUrl: (subscriptionUrl: string) => Promise<boolean>;
   logout: () => Promise<void>;
   refreshUserData: () => Promise<void>;
   refreshSystemStats: () => Promise<void>;
   addAdmin: (telegramId: number) => boolean;
   removeAdmin: (telegramId: number) => boolean;
+  createPayment: (planId: string) => Promise<string | null>;
   isDebug: boolean;
 }
 
 export const AppContext = createContext<AppContextType>({
   loading: true,
+  userDataLoading: true,
   isAuthenticated: false,
   currentUser: null,
   isAdmin: false,
@@ -32,11 +37,13 @@ export const AppContext = createContext<AppContextType>({
   systemStats: null,
   api: marzbanAPI,
   login: async () => false,
+  loginBySubscriptionUrl: async () => false,
   logout: async () => {},
   refreshUserData: async () => {},
   refreshSystemStats: async () => {},
   addAdmin: () => false,
   removeAdmin: () => false,
+  createPayment: async () => null,
   isDebug: true,
 });
 
@@ -85,21 +92,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [systemStats, setSystemStats] = useState<SystemStats | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [userDataLoading, setUserDataLoading] = useState<boolean>(true);
   const [authAttempted, setAuthAttempted] = useState<boolean>(false);
   const { user: telegramUser } = useTelegramUser();
   const { webApp } = useTelegramWebApp();
 
   // Обновление данных пользователя
   const refreshUserData = useCallback(async () => {
-    if (!isAuthenticated || isAdmin || !currentUser?.username) return;
+    if (!isAuthenticated) {
+      setUserDataLoading(false);
+      return;
+    }
 
+    setUserDataLoading(true);
     try {
-      const userData = await marzbanAPI.getUser(currentUser.username);
-      setCurrentUser(userData);
+      // Если есть имя пользователя, загружаем полные данные
+      const username = currentUser?.username || (typeof window !== 'undefined' ? localStorage.getItem('current_username') : null);
+      
+      if (username) {
+        console.log('[CONTEXT] Обновление данных пользователя:', username);
+        const userData = await marzbanAPI.getUserSubscriptionInfo(username);
+        if (userData) {
+          setCurrentUser(userData);
+          console.log('[CONTEXT] Данные пользователя обновлены');
+        }
+      }
     } catch (error) {
       console.error('Error refreshing user data:', error);
+    } finally {
+      setUserDataLoading(false);
     }
-  }, [isAuthenticated, isAdmin, currentUser?.username]);
+  }, [isAuthenticated, currentUser?.username]);
 
   // Обновление системной статистики
   const refreshSystemStats = useCallback(async () => {
@@ -116,12 +139,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Автоматическая аутентификация по Telegram WebApp данным
   useEffect(() => {
     const autoAuthViaWebApp = async () => {
-      if (authAttempted || isAuthenticated || !webApp) return;
+      if (authAttempted || isAuthenticated) {
+        setLoading(false);
+        return;
+      }
       
       setAuthAttempted(true);
       console.log('[TELEGRAM AUTH] Starting WebApp auth process...');
       
       try {
+        // Если нет WebApp, пытаемся проверить локальную авторизацию
+        if (!webApp) {
+          console.log('[TELEGRAM AUTH] No WebApp, checking local auth...');
+          const isAuth = marzbanAPI.isAuthenticated();
+          console.log('[TELEGRAM AUTH] Local auth status:', isAuth);
+          
+          if (isAuth) {
+            setIsAuthenticated(true);
+            // Пытаемся получить имя пользователя из localStorage
+            const username = typeof window !== 'undefined' ? localStorage.getItem('current_username') : null;
+            if (username) {
+              try {
+                const userData = await marzbanAPI.getUserSubscriptionInfo(username);
+                if (userData) {
+                  setCurrentUser(userData);
+                }
+              } catch (error) {
+                console.error('[TELEGRAM AUTH] Error fetching user data:', error);
+              } finally {
+                setUserDataLoading(false);
+              }
+            } else {
+              setUserDataLoading(false);
+            }
+          } else {
+            setUserDataLoading(false);
+          }
+          setLoading(false);
+          return;
+        }
+        
         const initDataRaw = webApp.initData;
         // Проверка подлинности данных от Telegram
         const isValidAuth = validateTelegramAuth(initDataRaw);
@@ -153,46 +210,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
             return;
           }
           
-          // Пытаемся найти пользователя по Telegram ID
-          const usersResult = await marzbanAPI.getUsers(0, 100);
+          // Используем новый сервис авторизации для поиска пользователя
+          const foundUser = await AuthService.findUserByTelegramId(telegramId);
           
-          if (usersResult) {
-            // Ищем по ID в заметках
-            let foundUser = usersResult.users.find(
-              u => u.note && u.note.includes(`telegram_id:${telegramId}`)
-            );
-            
-            // Если не нашли по ID в заметках, ищем по username
-            if (!foundUser && username) {
-              foundUser = usersResult.users.find(
-                u => u.username.toLowerCase() === username.toLowerCase()
-              );
-              
-              // Если нашли по username, сохраняем ID в заметках для будущего
-              if (foundUser) {
-                const currentNote = foundUser.note || '';
-                if (!currentNote.includes(`telegram_id:${telegramId}`)) {
-                  const updatedNote = currentNote 
-                    ? `${currentNote}, telegram_id:${telegramId}` 
-                    : `telegram_id:${telegramId}`;
-                  
-                  await marzbanAPI.updateUser(foundUser.username, { note: updatedNote });
-                  console.log('[TELEGRAM AUTH] Updated note with Telegram ID');
+          if (foundUser) {
+            console.log('[TELEGRAM AUTH] Found user:', foundUser.username);
+            // Автоматический вход без пароля через токен
+            await marzbanAPI.autoLogin(foundUser.username);
+            setCurrentUser(foundUser);
+            setIsAuthenticated(true);
+            setUserDataLoading(false);
+            console.log('[TELEGRAM AUTH] Auto login successful');
+          } else {
+            console.log('[TELEGRAM AUTH] User not found');
+            setUserDataLoading(false);
+          }
+        } else {
+          // Если WebApp данные недействительны, проверяем локальную авторизацию
+          console.log('[TELEGRAM AUTH] WebApp data invalid, checking local auth...');
+          const isAuth = marzbanAPI.isAuthenticated();
+          console.log('[TELEGRAM AUTH] Local auth status:', isAuth);
+          
+          if (isAuth) {
+            setIsAuthenticated(true);
+            const username = typeof window !== 'undefined' ? localStorage.getItem('current_username') : null;
+            if (username) {
+              try {
+                const userData = await marzbanAPI.getUserSubscriptionInfo(username);
+                if (userData) {
+                  setCurrentUser(userData);
                 }
+              } catch (error) {
+                console.error('[TELEGRAM AUTH] Error fetching user data:', error);
+              } finally {
+                setUserDataLoading(false);
               }
-            }
-            
-            // Если пользователь найден, выполняем вход
-            if (foundUser) {
-              console.log('[TELEGRAM AUTH] Found user:', foundUser.username);
-              // Автоматический вход без пароля через токен
-              await marzbanAPI.autoLogin(foundUser.username);
-              setCurrentUser(foundUser);
-              setIsAuthenticated(true);
-              console.log('[TELEGRAM AUTH] Auto login successful');
             } else {
-              console.log('[TELEGRAM AUTH] User not found');
+              setUserDataLoading(false);
             }
+          } else {
+            setUserDataLoading(false);
           }
         }
       } catch (error) {
@@ -202,65 +259,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     };
     
-    autoAuthViaWebApp();
+    // Добавляем небольшую задержку для избежания гонки условий
+    const timer = setTimeout(autoAuthViaWebApp, 100);
+    return () => clearTimeout(timer);
   }, [webApp, authAttempted, isAuthenticated]);
 
-  // Проверка авторизации при загрузке
-  useEffect(() => {
-    const checkAuth = async () => {
-      if (authAttempted) return;
-      
-      console.log('[AUTH] Checking local auth...');
-      const isAuth = marzbanAPI.isAuthenticated();
-      console.log('[AUTH] Is authenticated from token:', isAuth);
-      
-      setIsAuthenticated(isAuth);
 
-      if (isAuth) {
-        // Проверяем, является ли пользователь админом
-        if (
-          (telegramUser?.id === 760360583) || 
-          (typeof window !== 'undefined' && localStorage.getItem('is_admin') === 'true') ||
-          (typeof window !== 'undefined' && checkAdminAccess())
-        ) {
-          setIsAdmin(true);
-          if (telegramUser?.id === 760360583) {
-            setIsMainAdmin(true);
-          }
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('is_admin', 'true');
-          }
-          await refreshSystemStats();
-        } else if (telegramUser?.username) {
-          // Если обычный пользователь с Telegram, пытаемся получить его данные
-          try {
-            const userData = await marzbanAPI.getUser(telegramUser.username);
-            if (userData) {
-              setCurrentUser(userData);
-              // Обновляем заметку с Telegram ID, если его еще нет
-              if (telegramUser.id) {
-                const currentNote = userData.note || '';
-                if (!currentNote.includes(`telegram_id:${telegramUser.id}`)) {
-                  const updatedNote = currentNote 
-                    ? `${currentNote}, telegram_id:${telegramUser.id}` 
-                    : `telegram_id:${telegramUser.id}`;
-                  
-                  await marzbanAPI.updateUser(telegramUser.username, { note: updatedNote });
-                  console.log('[AUTH] Updated note with Telegram ID');
-                }
-              }
-            }
-          } catch (error) {
-            console.error('[AUTH] Error fetching user data:', error);
-          }
-        }
-      }
-
-      setLoading(false);
-    };
-
-    checkAuth();
-  }, [telegramUser, refreshSystemStats, authAttempted]);
 
   // Функция для проверки прав администратора
   const checkAdminAccess = (): boolean => {
@@ -332,6 +336,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Упрощенная функция для входа - без пароля, только по имени пользователя
   const login = async (username: string): Promise<boolean> => {
     setLoading(true);
+    setUserDataLoading(true);
     try {
       // Пытаемся выполнить автовход
       const success = await marzbanAPI.autoLogin(username);
@@ -346,6 +351,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             localStorage.setItem('is_admin', 'true');
           }
           await refreshSystemStats();
+          setUserDataLoading(false);
         } else {
           setIsAdmin(false);
           if (typeof window !== 'undefined') {
@@ -380,6 +386,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
             }
           } catch (userError) {
             console.error('Error fetching user data:', userError);
+          } finally {
+            setUserDataLoading(false);
           }
         }
         
@@ -398,6 +406,92 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // Функция для авторизации по ссылке подписки
+  const loginBySubscriptionUrl = async (subscriptionUrl: string): Promise<boolean> => {
+    setLoading(true);
+    setUserDataLoading(true);
+    try {
+      const response = await fetch('/api/auth/subscription', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ subscriptionUrl }),
+      });
+      
+      const result = await response.json();
+      
+      if (result.success && result.user) {
+        setIsAuthenticated(true);
+        setCurrentUser(result.user);
+        setIsAdmin(false);
+        setIsMainAdmin(false);
+        
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('current_username', result.user.username);
+          // Создаем токен для сохранения сессии
+          const userToken = btoa(`subscription_auth_${result.user.username}_${Date.now()}`);
+          localStorage.setItem('marzban_token', userToken);
+        }
+        
+        setUserDataLoading(false);
+        
+        // Обновляем данные пользователя после авторизации
+        setTimeout(() => {
+          refreshUserData();
+        }, 100);
+        
+        toast.success('Авторизация по ссылке подписки успешна');
+        return true;
+      } else {
+        toast.error(result.error || 'Ошибка авторизации по ссылке подписки');
+        return false;
+      }
+    } catch (error) {
+      console.error('Login by subscription URL error:', error);
+      toast.error('Произошла ошибка при авторизации');
+      return false;
+    } finally {
+      setLoading(false);
+      setUserDataLoading(false);
+    }
+  };
+
+  // Функция для создания платежа
+  const createPayment = async (planId: string): Promise<string | null> => {
+    try {
+      if (!telegramUser?.id) {
+        toast.error('Не удалось получить Telegram ID');
+        return null;
+      }
+      
+      const response = await fetch('/api/tribute/create-payment', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          planId, 
+          telegramId: telegramUser.id 
+        }),
+      });
+      
+      const result = await response.json();
+      
+      if (result.success && result.paymentUrl) {
+        toast.success('Платеж создан, перенаправляем на оплату...');
+        return result.paymentUrl;
+      } else {
+        toast.error(result.error || 'Ошибка создания платежа');
+        return null;
+      }
+    } catch (error) {
+      console.error('Create payment error:', error);
+      toast.error('Произошла ошибка при создании платежа');
+      return null;
+    }
+  };
+
   // Функция для выхода
   const logout = async (): Promise<void> => {
     marzbanAPI.logout();
@@ -406,8 +500,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setIsMainAdmin(false);
     setCurrentUser(null);
     setSystemStats(null);
+    setUserDataLoading(false);
     if (typeof window !== 'undefined') {
       localStorage.removeItem('is_admin');
+      localStorage.removeItem('current_username');
     }
     toast.info('Выход выполнен');
   };
@@ -416,16 +512,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     isAuthenticated,
     isAdmin,
     currentUser,
-    telegramUser: { user: telegramUser },
+    telegramUser,
     systemStats,
     loading,
+    userDataLoading,
     api: marzbanAPI,
     login,
+    loginBySubscriptionUrl,
     logout,
     refreshUserData,
     refreshSystemStats,
     addAdmin,
     removeAdmin,
+    createPayment,
     isMainAdmin: isMainAdmin || telegramUser?.id === 760360583,
     isDebug: true, // Включаем отладку по умолчанию
   };
