@@ -29,13 +29,35 @@ export async function POST(req: Request) {
     if (webhookData.event === 'payment.success' && webhookData.data) {
       const paymentData = webhookData.data;
       
+      // Извлекаем метаданные из разных возможных источников
+      let metadata = paymentData.metadata || paymentData.user_data || {};
+      
+      // Если метаданные не найдены в основных полях, пытаемся извлечь из других полей
+      if (!metadata.telegramId && !metadata.telegram_id) {
+        // Ищем telegram_id в различных полях
+        const telegramId = paymentData.telegram_id || 
+                          paymentData.customer?.telegram_id ||
+                          paymentData.buyer?.telegram_id ||
+                          paymentData.user?.telegram_id;
+        
+        if (telegramId) {
+          metadata = {
+            ...metadata,
+            telegramId: telegramId,
+            telegram_id: telegramId
+          };
+        }
+      }
+      
+      console.log('[TRIBUTE WEBHOOK] Извлеченные метаданные:', metadata);
+      
       // Преобразуем данные в формат TributeWebhookData
       const processedData: TributeWebhookData = {
         payment_id: paymentData.id || paymentData.payment_id,
         status: 'success',
         amount: paymentData.amount,
         currency: paymentData.currency || 'RUB',
-        metadata: paymentData.metadata
+        metadata: metadata
       };
       
       console.log('[TRIBUTE WEBHOOK] Обработанные данные:', processedData);

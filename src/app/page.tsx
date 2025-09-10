@@ -50,7 +50,7 @@ const AnimatedTextCycle = ({
   }, [interval, words.length]);
 
   const containerVariants: Variants = {
-    hidden: { 
+    hidden: {
       y: -20,
       opacity: 0,
       filter: "blur(8px)"
@@ -64,12 +64,12 @@ const AnimatedTextCycle = ({
         ease: "easeOut"
       }
     },
-    exit: { 
+    exit: {
       y: 20,
       opacity: 0,
       filter: "blur(8px)",
-      transition: { 
-        duration: 0.3, 
+      transition: {
+        duration: 0.3,
         ease: "easeIn"
       }
     },
@@ -77,8 +77,8 @@ const AnimatedTextCycle = ({
 
   return (
     <>
-      <div 
-        ref={measureRef} 
+      <div
+        ref={measureRef}
         aria-hidden="true"
         style={{ position: 'absolute', top: '-9999px', left: '-9999px', visibility: 'hidden', pointerEvents: 'none' }}
       >
@@ -89,11 +89,11 @@ const AnimatedTextCycle = ({
         ))}
       </div>
 
-      <motion.span 
+      <motion.span
         className="relative inline-block"
-        animate={{ 
+        animate={{
           width,
-          transition: { 
+          transition: {
             type: "spring",
             stiffness: 150,
             damping: 15,
@@ -143,6 +143,14 @@ export default function Home() {
       webApp.expand();
     }
   }, [webApp]);
+
+  // Автоматическое перенаправление авторизованных пользователей
+  useEffect(() => {
+    if (!loading && isAuthenticated && currentUser) {
+      // Если пользователь авторизован, перенаправляем в личный кабинет
+      router.push('/account');
+    }
+  }, [loading, isAuthenticated, currentUser, router]);
 
   // Анимационные варианты
   const fadeIn: Variants = {
@@ -209,74 +217,31 @@ export default function Home() {
     const interval = setInterval(() => {
       setActiveTestimonialIndex((prev) => (prev + 1) % testimonials.length);
     }, 6000);
-    
+
     return () => clearInterval(interval);
   }, [testimonials.length]);
 
+  // Показываем экран загрузки только во время проверки авторизации
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="relative mb-6">
+            <div className="w-12 h-12 border-2 border-gray-800 border-t-white rounded-full animate-spin"></div>
+            <Shield className="absolute inset-0 m-auto h-5 w-5 text-white" />
+          </div>
+          <p className="text-lg font-light text-gray-300">
+            Проверка авторизации...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Основной контент страницы
   return (
     <div className="space-y-6 pb-24">
-          {loading ? (
-            <div className="flex justify-center py-8">
-          <Shield className="h-8 w-8 animate-pulse text-indigo-400" />
-            </div>
-          ) : isAuthenticated && currentUser ? (
-            <div className="text-center py-12">
-              <motion.div 
-                className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-white/[0.08] border border-white/[0.15] backdrop-blur-sm mb-6"
-                whileHover={{ scale: 1.05, borderColor: "rgba(255, 255, 255, 0.3)" }}
-              >
-                <Shield className="h-4 w-4 text-green-400" />
-                <span className="text-sm font-medium text-white/80">
-                  Добро пожаловать, {currentUser.username}!
-                </span>
-                <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
-              </motion.div>
-              
-              <motion.h1 
-                className="text-3xl sm:text-4xl font-bold mb-6 tracking-tight"
-                variants={fadeIn}
-              >
-                <span className="bg-clip-text text-transparent bg-gradient-to-r from-white to-white/80">
-                  Ваш VPN активен
-                </span>
-              </motion.h1>
-              
-              <motion.p 
-                className="text-lg text-white/60 max-w-2xl mx-auto leading-relaxed mb-8"
-                variants={fadeIn}
-              >
-                Статус: <span className={`font-medium ${currentUser.status === 'active' ? 'text-green-400' : 'text-red-400'}`}>
-                  {currentUser.status === 'active' ? 'Активен' : 'Неактивен'}
-                </span>
-                {currentUser.expire && (
-                  <>
-                    <br />
-                    Действует до: <span className="font-medium text-white/80">
-                      {new Date(currentUser.expire * 1000).toLocaleDateString()}
-                    </span>
-                  </>
-                )}
-              </motion.p>
-              
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Button 
-                  size="lg" 
-                  variant="primary" 
-                  onClick={() => router.push('/account')}
-                  icon={ArrowRight}
-                >
-                  Перейти в аккаунт
-                </Button>
-                <Button 
-                  size="lg" 
-                  variant="secondary" 
-                  onClick={() => router.push('/help')}
-                >
-                  Инструкции
-                </Button>
-              </div>
-            </div>
-          ) : (
+      <div>
         <motion.div
           initial="hidden"
           animate="visible"
@@ -285,7 +250,7 @@ export default function Home() {
         >
           {/* Герой-секция */}
           <motion.div variants={itemFadeIn} className="text-center py-12">
-            <motion.div 
+            <motion.div
               className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-white/[0.08] border border-white/[0.15] backdrop-blur-sm mb-6"
               whileHover={{ scale: 1.05, borderColor: "rgba(255, 255, 255, 0.3)" }}
             >
@@ -296,12 +261,12 @@ export default function Home() {
                 <Sparkles className="h-4 w-4 text-indigo-300" />
               </motion.div>
               <span className="text-sm font-medium text-white/80">
-                 NewMeta Studio
+                NewMeta Studio
               </span>
               <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
             </motion.div>
-            
-            <motion.h1 
+
+            <motion.h1
               className="text-4xl sm:text-6xl md:text-7xl font-bold mb-8 tracking-tight"
               variants={fadeIn}
             >
@@ -317,57 +282,57 @@ export default function Home() {
                 />
               </span>
             </motion.h1>
-            
-            <motion.p 
+
+            <motion.p
               className="text-xl sm:text-2xl text-white/60 max-w-4xl mx-auto leading-relaxed mb-12"
               variants={fadeIn}
             >
               Защитите свои данные и получите доступ к любому контенту с помощью нашего быстрого и надежного VPN-сервиса
             </motion.p>
-            
+
             <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16">
-              <Button 
-                size="lg" 
-                variant="primary" 
+              <Button
+                size="lg"
+                variant="primary"
                 onClick={() => router.push('/login')}
                 icon={ArrowRight}
               >
                 Войти или купить VPN
               </Button>
-              <Button 
-                size="lg" 
-                variant="secondary" 
+              <Button
+                size="lg"
+                variant="secondary"
                 onClick={() => router.push('/help')}
               >
                 Узнать больше
               </Button>
             </div>
-            
+
             <div className="grid grid-cols-3 gap-4 text-center max-w-md mx-auto">
-              <motion.div 
+              <motion.div
                 whileHover={{ y: -5 }}
                 className="bg-white/[0.05] backdrop-blur-sm border border-white/10 rounded-xl p-4"
               >
-                <div className="text-2xl font-bold text-indigo-400">50+</div>
-                <div className="text-sm text-white/60">Стран</div>
+                <div className="text-2xl font-bold text-indigo-400">2</div>
+                <div className="text-sm text-white/60">Страны</div>
               </motion.div>
-              <motion.div 
+              <motion.div
                 whileHover={{ y: -5 }}
                 className="bg-white/[0.05] backdrop-blur-sm border border-white/10 rounded-xl p-4"
               >
-                <div className="text-2xl font-bold text-indigo-400">1000+</div>
-                <div className="text-sm text-white/60">Серверов</div>
+                <div className="text-2xl font-bold text-indigo-400">VLESS</div>
+                <div className="text-sm text-white/60">Протокол</div>
               </motion.div>
-              <motion.div 
+              <motion.div
                 whileHover={{ y: -5 }}
                 className="bg-white/[0.05] backdrop-blur-sm border border-white/10 rounded-xl p-4"
               >
-                <div className="text-2xl font-bold text-indigo-400">10M+</div>
-                <div className="text-sm text-white/60">Пользователей</div>
+                <div className="text-2xl font-bold text-indigo-400">24/7</div>
+                <div className="text-sm text-white/60">Поддержка</div>
               </motion.div>
             </div>
           </motion.div>
-          
+
           {/* Секция преимуществ */}
           <motion.div variants={itemFadeIn}>
             <h2 className="text-2xl font-bold text-center mb-10">Наши преимущества</h2>
@@ -395,7 +360,7 @@ export default function Home() {
                 }
               ].map((feature, index) => (
                 <Card key={index} className="overflow-hidden">
-                    <div className="flex flex-col items-center text-center space-y-4">
+                  <div className="flex flex-col items-center text-center space-y-4">
                     <motion.div
                       whileHover={{ scale: 1.1, rotate: 5 }}
                       transition={{ type: "spring", stiffness: 400, damping: 10 }}
@@ -406,192 +371,96 @@ export default function Home() {
                     <h3 className="text-xl font-medium text-white">{feature.title}</h3>
                     <p className="text-sm text-white/60">
                       {feature.description}
-                      </p>
-                    </div>
-                </Card>
-              ))}
-            </div>
-          </motion.div>
-          
-          {/* Секция тарифов */}
-          <motion.div variants={itemFadeIn} className="py-6">
-            <h2 className="text-3xl font-bold text-center mb-6">
-              <span className="bg-clip-text text-transparent bg-gradient-to-r from-indigo-300 via-purple-300 to-rose-300">
-                Выберите свой план
-              </span>
-            </h2>
-            
-            <div className="flex justify-center mb-8">
-              <motion.div 
-                className="flex flex-wrap items-center justify-center gap-2 bg-white/[0.08] backdrop-blur-xl rounded-2xl border border-white/[0.15] p-2 max-w-2xl"
-                variants={fadeIn}
-              >
-                {[
-                  { name: '1 месяц', discount: 0 },
-                  { name: '3 месяца', discount: 7 },
-                  { name: '6 месяцев', discount: 16 },
-                  { name: '1 год', discount: 30 }
-                ].map((period, index) => (
-                  <motion.button
-                    key={period.name}
-                    onClick={() => router.push('/login')}
-                    className={`relative px-4 py-3 rounded-xl font-medium text-sm transition-all ${
-                      index === 3
-                        ? 'bg-indigo-500 text-white shadow-lg'
-                        : 'text-white/70 hover:text-white hover:bg-white/[0.05]'
-                    }`}
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                  >
-                    {period.name}
-                    {period.discount > 0 && (
-                      <motion.div
-                        initial={{ opacity: 0, scale: 0 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        className="absolute -top-2 -right-2 px-1.5 py-0.5 bg-green-500 text-white text-xs rounded-full"
-                      >
-                        -{period.discount}%
-                      </motion.div>
-                    )}
-                  </motion.button>
-                ))}
-              </motion.div>
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-              {[
-                {
-                  name: "1 месяц",
-                  subtitle: "Попробовать",
-                  price: "179",
-                  oldPrice: "",
-                  period: "месяц",
-                  features: ["Безлимитный трафик", "Все устройства", "Высокая скорость", "Без логов"],
-                  popular: false,
-                  icon: Zap,
-                  gradient: "from-blue-500/20 to-cyan-500/20",
-                  borderGradient: "from-blue-400 to-cyan-400"
-                },
-                {
-                  name: "3 месяца",
-                  subtitle: "Выгодно",
-                  price: "499",
-                  oldPrice: "537",
-                  period: "3 мес",
-                  features: ["Безлимитный трафик", "Все устройства", "Высокая скорость", "Без логов"],
-                  popular: false,
-                  icon: Crown,
-                  gradient: "from-green-500/20 to-emerald-500/20",
-                  borderGradient: "from-green-400 to-emerald-400",
-                  badge: "Скидка 7%"
-                },
-                {
-                  name: "6 месяцев",
-                  subtitle: "Популярный",
-                  price: "899",
-                  oldPrice: "1074",
-                  period: "6 мес",
-                  features: ["Безлимитный трафик", "Все устройства", "Высокая скорость", "Без логов"],
-                  popular: false,
-                  icon: Users,
-                  gradient: "from-indigo-500/20 to-purple-500/20",
-                  borderGradient: "from-indigo-400 to-purple-400",
-                  badge: "Скидка 16%"
-                },
-                {
-                  name: "1 год",
-                  subtitle: "Максимальная выгода",
-                  price: "1499",
-                  oldPrice: "2148",
-                  period: "год",
-                  features: ["Безлимитный трафик", "Все устройства", "Высокая скорость", "Без логов"],
-                  popular: true,
-                  icon: Crown,
-                  gradient: "from-rose-500/20 to-pink-500/20",
-                  borderGradient: "from-rose-400 to-pink-400",
-                  badge: "Скидка 30%"
-                }
-              ].map((plan, index) => (
-                <Card 
-                  key={index}
-                  highlight={plan.popular}
-                  gradient={plan.gradient}
-                  borderGradient={plan.borderGradient}
-                  badge={plan.badge || null}
-                  onClick={() => router.push('/shop')}
-                >
-                  <div className="flex flex-col h-full">
-                    {/* Icon */}
-                    <motion.div
-                      className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${plan.gradient} border border-white/20 flex items-center justify-center mb-6`}
-                      whileHover={{ scale: 1.1, rotateY: 180 }}
-                      transition={{ duration: 0.6 }}
-                    >
-                      <plan.icon className="w-8 h-8 text-white" />
-                    </motion.div>
-
-                    {/* Plan Info */}
-                    <h3 className="text-2xl font-bold text-white mb-2">{plan.name}</h3>
-                    <p className="text-white/60 text-sm mb-4">{plan.subtitle}</p>
-
-                    {/* Price */}
-                    <div className="mb-8">
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-4xl font-bold text-white">
-                          {plan.price} ₽
-                        </span>
-                        <span className="text-white/60">
-                          /{plan.period}
-                        </span>
-                      </div>
-                      {plan.oldPrice && (
-                        <p className="text-white/50 text-xs line-through mt-1">
-                          {plan.oldPrice} ₽
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Features */}
-                    <div className="mb-8">
-                      <span className="sr-only">{plan.name} план включает:</span>
-                      {plan.features.map((feature, featureIndex) => (
-                        <motion.div
-                          key={featureIndex}
-                          className="flex items-center gap-3 py-1.5"
-                          initial={{ opacity: 0, x: -20 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: featureIndex * 0.1 }}
-                        >
-                          <div 
-                            className="w-5 h-5 rounded-full bg-green-500/20 border border-green-400/30 flex items-center justify-center flex-shrink-0"
-                            aria-hidden="true"
-                          >
-                            <Check className="w-3 h-3 text-green-400" />
-                          </div>
-                          <span className="text-white/80 text-sm">{feature}</span>
-                        </motion.div>
-                      ))}
-                    </div>
-
-                    {/* CTA Button */}
-                    <Button
-                      variant={plan.popular ? "primary" : "secondary"}
-                      className="w-full"
-                      icon={ArrowRight}
-                      onClick={() => router.push('/login')}
-                    >
-                      Выбрать план
-                    </Button>
+                    </p>
                   </div>
                 </Card>
               ))}
             </div>
           </motion.div>
-          
+
+          {/* Секция ценности */}
+          <motion.div variants={itemFadeIn} className="py-6">
+            <h2 className="text-3xl font-bold text-center mb-12">
+              <span className="bg-clip-text text-transparent bg-gradient-to-r from-indigo-300 via-purple-300 to-rose-300">
+                Почему выбирают QMVPN
+              </span>
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
+              {[
+                {
+                  icon: Shield,
+                  title: "VLESS TCP протокол",
+                  description: "Современный протокол обеспечивает максимальную скорость и безопасность",
+                  stats: "VLESS TCP",
+                  gradient: "from-blue-500/20 to-cyan-500/20"
+                },
+                {
+                  icon: Globe,
+                  title: "Надежные серверы",
+                  description: "Высокоскоростные серверы в Нидерландах и США",
+                  stats: "2 страны",
+                  gradient: "from-green-500/20 to-emerald-500/20"
+                },
+                {
+                  icon: Zap,
+                  title: "Максимальная скорость",
+                  description: "Оптимизированные серверы для потокового видео и игр",
+                  stats: "До 1 Гбит/с",
+                  gradient: "from-purple-500/20 to-pink-500/20"
+                }
+              ].map((item, index) => (
+                <motion.div
+                  key={index}
+                  whileHover={{ y: -10, scale: 1.02 }}
+                  className="relative group"
+                >
+                  <div className={`absolute inset-0 bg-gradient-to-br ${item.gradient} rounded-2xl blur-xl opacity-50 group-hover:opacity-70 transition-opacity`} />
+                  <Card className="relative bg-white/[0.08] backdrop-blur-xl border-white/[0.15]">
+                    <div className="text-center">
+                      <motion.div
+                        className={`w-20 h-20 rounded-2xl bg-gradient-to-br ${item.gradient} border border-white/20 flex items-center justify-center mx-auto mb-6`}
+                        whileHover={{ rotateY: 180 }}
+                        transition={{ duration: 0.6 }}
+                      >
+                        <item.icon className="w-10 h-10 text-white" />
+                      </motion.div>
+                      <h3 className="text-2xl font-bold text-white mb-3">{item.title}</h3>
+                      <p className="text-white/70 mb-4 leading-relaxed">{item.description}</p>
+                      <div className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/20">
+                        <span className="text-sm font-medium text-indigo-300">{item.stats}</span>
+                      </div>
+                    </div>
+                  </Card>
+                </motion.div>
+              ))}
+            </div>
+
+            {/* Краткий обзор тарифов */}
+            <div className="text-center">
+              <motion.div
+                className="inline-flex items-center gap-4 bg-white/[0.08] backdrop-blur-xl rounded-2xl border border-white/[0.15] p-6 mb-8"
+                whileHover={{ scale: 1.02 }}
+              >
+                <div className="text-left">
+                  <h3 className="text-xl font-bold text-white mb-2">Тарифы от 125 ₽/месяц</h3>
+                  <p className="text-white/60 text-sm">Все планы включают безлимитный трафик и полный доступ</p>
+                </div>
+                <Button
+                  variant="primary"
+                  icon={ArrowRight}
+                  onClick={() => router.push('/shop')}
+                >
+                  Выбрать план
+                </Button>
+              </motion.div>
+            </div>
+          </motion.div>
+
           {/* Секция отзывов */}
           <motion.div variants={itemFadeIn} className="py-6">
             <h2 className="text-2xl font-bold text-center mb-10">Отзывы пользователей</h2>
-            
+
             <div className="relative h-[300px]">
               {testimonials.map((testimonial, index) => (
                 <motion.div
@@ -636,27 +505,26 @@ export default function Home() {
                         </div>
                       </div>
                     </div>
-                </Card>
+                  </Card>
                 </motion.div>
               ))}
             </div>
-            
+
             <div className="flex items-center justify-center gap-2 mt-4">
               {testimonials.map((_, index) => (
                 <button
                   key={index}
                   onClick={() => setActiveTestimonialIndex(index)}
-                  className={`h-2 rounded-full transition-all duration-300 ${
-                    activeTestimonialIndex === index ? "w-8 bg-indigo-400" : "w-2 bg-white/30"
-                  }`}
+                  className={`h-2 rounded-full transition-all duration-300 ${activeTestimonialIndex === index ? "w-8 bg-indigo-400" : "w-2 bg-white/30"
+                    }`}
                   aria-label={`View testimonial ${index + 1}`}
                 />
               ))}
-              </div>
+            </div>
           </motion.div>
-          
+
           {/* CTA секция */}
-          <motion.div 
+          <motion.div
             variants={itemFadeIn}
             className="py-8 text-center"
           >
@@ -675,7 +543,7 @@ export default function Home() {
                   backgroundSize: '300% 300%'
                 }}
               />
-              
+
               <div className="relative z-10">
                 <h3 className="text-3xl md:text-4xl font-bold mb-6">
                   <span className="bg-gradient-to-r from-white via-indigo-200 to-rose-200 bg-clip-text text-transparent">
@@ -685,20 +553,20 @@ export default function Home() {
                 <p className="text-xl text-white/70 mb-8 leading-relaxed">
                   Выберите подходящий тарифный план и получите доступ к нашим серверам
                 </p>
-                
+
                 <Button
                   size="lg"
                   variant="primary"
                   icon={ArrowRight}
                   onClick={() => router.push('/login')}
                 >
-                    Выбрать тариф
-                  </Button>
+                  Выбрать тариф
+                </Button>
               </div>
             </div>
           </motion.div>
         </motion.div>
-          )}
+      </div>
     </div>
   );
 }

@@ -9,29 +9,18 @@ import { formatBytes, getDaysLeft, formatDaysLeft, getDayWord } from '../../lib/
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import { EconomicalGamification } from '../../components/gamification/economical-gamification';
+
 import { User } from '../../lib/api';
 
 export default function Account() {
   const router = useRouter();
-  const { isAuthenticated, currentUser, loading, userDataLoading } = useApp();
-  const [redirectTimer, setRedirectTimer] = useState(5);
-
-  // Таймер для перенаправления
+  const { isAuthenticated, currentUser, loading, userDataLoading, clearLocalData } = useApp();
+  // Перенаправление неавторизованных пользователей
   useEffect(() => {
-    let timer: NodeJS.Timeout;
-
-    if (!loading && !isAuthenticated && redirectTimer > 0) {
-      timer = setTimeout(() => {
-        setRedirectTimer(prev => prev - 1);
-      }, 1000);
-    } else if (!loading && !isAuthenticated && redirectTimer === 0) {
+    if (!loading && !isAuthenticated) {
       router.push('/login');
     }
-
-    return () => {
-      if (timer) clearTimeout(timer);
-    };
-  }, [loading, isAuthenticated, redirectTimer, router]);
+  }, [loading, isAuthenticated, router]);
 
   // Если загрузка аутентификации
   if (loading) {
@@ -79,11 +68,14 @@ export default function Account() {
               </div>
               <h1 className="text-2xl font-light text-white mb-2">Требуется авторизация</h1>
               <p className="text-gray-400 text-sm">
-                Перенаправление через {redirectTimer} секунд
+                Перенаправление на страницу входа...
               </p>
             </div>
             <Button
-              onClick={() => router.push('/login')}
+              onClick={() => {
+                clearLocalData();
+                router.push('/login');
+              }}
               className="w-full h-12 bg-white text-black hover:bg-gray-100 font-medium rounded-xl"
             >
               Войти в аккаунт
@@ -109,7 +101,13 @@ export default function Account() {
               <Button onClick={() => window.location.reload()} variant="outline" className="w-full h-12 border-white/20 text-white hover:bg-white/5 rounded-xl">
                 Обновить
               </Button>
-              <Button onClick={() => router.push('/login')} className="w-full h-12 bg-white text-black hover:bg-gray-100 rounded-xl">
+              <Button
+                onClick={() => {
+                  clearLocalData();
+                  router.push('/login');
+                }}
+                className="w-full h-12 bg-white text-black hover:bg-gray-100 rounded-xl"
+              >
                 Войти заново
               </Button>
             </div>
@@ -144,7 +142,7 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
       className="min-h-screen text-white"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.6 }}
+      transition={{ duration: 0.2 }}
     >
       {/* Современный header с улучшенной композицией */}
       <div className="relative overflow-hidden">
@@ -182,7 +180,7 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
           className="relative px-6 py-10"
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.8, delay: 0.2 }}
+          transition={{ duration: 0.3, delay: 0.05 }}
         >
           {/* Верхняя строка - имя и настройки */}
           <div className="flex items-start justify-between mb-8">
@@ -190,13 +188,13 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
               className="space-y-3"
               initial={{ x: -20, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
-              transition={{ duration: 0.6, delay: 0.4 }}
+              transition={{ duration: 0.3, delay: 0.1 }}
             >
               <motion.h1
                 className="text-4xl font-light tracking-wide bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent"
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.8, delay: 0.6 }}
+                transition={{ duration: 0.3, delay: 0.15 }}
               >
                 {currentUser.username}
               </motion.h1>
@@ -204,7 +202,7 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
                 className="flex items-center space-x-3"
                 initial={{ y: 10, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.6, delay: 0.8 }}
+                transition={{ duration: 0.3, delay: 0.2 }}
               >
                 <div className="flex items-center space-x-2 bg-white/5 backdrop-blur-sm border border-white/10 rounded-full px-3 py-1.5">
                   <motion.div
@@ -244,7 +242,7 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
               className="flex flex-col items-end space-y-2"
               initial={{ x: 20, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
-              transition={{ duration: 0.6, delay: 0.4 }}
+              transition={{ duration: 0.3, delay: 0.1 }}
             >
               <motion.div
                 whileHover={{ scale: 1.05, rotate: 90 }}
@@ -269,28 +267,28 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
         className="px-6 pb-24 space-y-6"
         initial={{ y: 30, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.8, delay: 0.3 }}
+        transition={{ duration: 0.3, delay: 0.1 }}
       >
         {/* Основная информация о подписке */}
         <motion.div
           className="bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-sm border border-white/20 rounded-3xl p-6"
-          initial={{ scale: 0.95, opacity: 0 }}
+          initial={{ scale: 0.98, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.6, delay: 0.5 }}
-          whileHover={{ scale: 1.02 }}
+          transition={{ duration: 0.3, delay: 0.15 }}
+          whileHover={{ scale: 1.01 }}
         >
           {/* Заголовок с статусом */}
           <motion.div
             className="text-center mb-6"
-            initial={{ y: 20, opacity: 0 }}
+            initial={{ y: 10, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            transition={{ duration: 0.6, delay: 0.7 }}
+            transition={{ duration: 0.3, delay: 0.2 }}
           >
             <motion.h2
               className="text-xl font-medium text-white mb-1"
-              initial={{ scale: 0.9 }}
+              initial={{ scale: 0.95 }}
               animate={{ scale: 1 }}
-              transition={{ duration: 0.5, delay: 0.8 }}
+              transition={{ duration: 0.3, delay: 0.25 }}
             >
               {hasInfiniteSubscription ? 'Безлимитная подписка' :
                 isActive ? 'Активная подписка' :
@@ -316,61 +314,61 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
 
           {/* Ключевые метрики */}
           <motion.div
-            className="grid grid-cols-3 gap-4 mb-6"
-            initial={{ y: 20, opacity: 0 }}
+            className="grid grid-cols-3 gap-3 mb-6"
+            initial={{ y: 10, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            transition={{ duration: 0.6, delay: 0.9 }}
+            transition={{ duration: 0.3, delay: 0.3 }}
           >
             <motion.div
-              className="text-center p-4 bg-white/5 rounded-2xl border border-white/10"
-              initial={{ scale: 0.8, opacity: 0 }}
+              className="text-center p-3 bg-white/5 rounded-2xl border border-white/10 flex flex-col justify-between h-20"
+              initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.5, delay: 1.0 }}
-              whileHover={{ scale: 1.05, y: -2 }}
+              transition={{ duration: 0.3, delay: 0.35 }}
+              whileHover={{ scale: 1.03, y: -1 }}
             >
               <motion.div
-                className="text-lg font-medium text-white"
-                initial={{ y: 10, opacity: 0 }}
+                className="text-sm sm:text-base md:text-lg font-medium text-white flex-1 flex items-center justify-center"
+                initial={{ y: 5, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.4, delay: 1.2 }}
+                transition={{ duration: 0.2, delay: 0.4 }}
               >
                 {formatBytes(usedTraffic)}
               </motion.div>
-              <div className="text-xs text-white/60 mt-1">Использовано</div>
+              <div className="text-xs text-white/60 leading-tight">Трафик</div>
             </motion.div>
             <motion.div
-              className="text-center p-4 bg-white/5 rounded-2xl border border-white/10"
-              initial={{ scale: 0.8, opacity: 0 }}
+              className="text-center p-3 bg-white/5 rounded-2xl border border-white/10 flex flex-col justify-between h-20"
+              initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.5, delay: 1.1 }}
-              whileHover={{ scale: 1.05, y: -2 }}
+              transition={{ duration: 0.3, delay: 0.4 }}
+              whileHover={{ scale: 1.03, y: -1 }}
             >
               <motion.div
-                className="text-lg font-medium text-white"
-                initial={{ y: 10, opacity: 0 }}
+                className="text-xl sm:text-base md:text-lg font-medium text-white flex-1 flex items-center justify-center"
+                initial={{ y: 5, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.4, delay: 1.3 }}
+                transition={{ duration: 0.2, delay: 0.45 }}
               >
                 {dataLimit > 0 ? formatBytes(dataLimit) : '∞'}
               </motion.div>
-              <div className="text-xs text-white/60 mt-1">Лимит</div>
+              <div className="text-xs text-white/60 leading-tight">Лимит</div>
             </motion.div>
             <motion.div
-              className="text-center p-4 bg-white/5 rounded-2xl border border-white/10"
-              initial={{ scale: 0.8, opacity: 0 }}
+              className="text-center p-3 bg-white/5 rounded-2xl border border-white/10 flex flex-col justify-between h-20"
+              initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.5, delay: 1.2 }}
-              whileHover={{ scale: 1.05, y: -2 }}
+              transition={{ duration: 0.3, delay: 0.45 }}
+              whileHover={{ scale: 1.03, y: -1 }}
             >
               <motion.div
-                className="text-lg font-medium text-white"
-                initial={{ y: 10, opacity: 0 }}
+                className="text-xl sm:text-base md:text-lg font-medium text-white flex-1 flex items-center justify-center"
+                initial={{ y: 5, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.4, delay: 1.4 }}
+                transition={{ duration: 0.2, delay: 0.5 }}
               >
                 {formatDaysLeft(daysLeft, hasInfiniteSubscription)}
               </motion.div>
-              <div className="text-xs text-white/60 mt-1">Дней осталось</div>
+              <div className="text-xs text-white/60 leading-tight">Дней</div>
             </motion.div>
           </motion.div>
 
@@ -378,9 +376,9 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
           {dataLimit > 0 && (
             <motion.div
               className="mb-6"
-              initial={{ y: 20, opacity: 0 }}
+              initial={{ y: 10, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              transition={{ duration: 0.6, delay: 1.3 }}
+              transition={{ duration: 0.3, delay: 0.5 }}
             >
               <motion.div
                 className="flex justify-between text-sm mb-2"
@@ -407,7 +405,7 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
                     }`}
                   initial={{ width: 0 }}
                   animate={{ width: `${Math.min(dataUsagePercent, 100)}%` }}
-                  transition={{ duration: 1.5, delay: 1.7, ease: "easeOut" }}
+                  transition={{ duration: 0.8, delay: 0.6, ease: "easeOut" }}
                 />
               </div>
             </motion.div>
@@ -449,14 +447,13 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
           {currentUser.subscription_url && (
             <motion.div
               className="p-4 bg-white/5 rounded-2xl border border-white/10"
-              initial={{ y: 20, opacity: 0 }}
+              initial={{ y: 10, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              transition={{ duration: 0.6, delay: 1.9 }}
-              whileHover={{ scale: 1.02 }}
+              transition={{ duration: 0.3, delay: 0.6 }}
+              whileHover={{ scale: 1.01 }}
             >
               <div className="flex justify-between items-center mb-3">
                 <span className="text-white/80 text-sm font-medium">Ссылка подписки</span>
-                <span className="text-green-400 text-xs">Активна</span>
               </div>
               <p className="text-white/50 text-xs font-mono break-all mb-3 bg-black/20 p-2 rounded-lg">
                 {currentUser.subscription_url}
@@ -474,8 +471,7 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
                 >
                   <Button
                     size="sm"
-                    variant="ghost"
-                    className="text-white/60 hover:text-white text-xs w-full"
+                    className="text-white hover:text-white text-xs w-full"
                     onClick={() => {
                       navigator.clipboard.writeText(currentUser.subscription_url);
                       toast.success('Скопировано');
@@ -507,9 +503,9 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
 
         {/* Полная функциональная система геймификации */}
         <motion.div
-          initial={{ y: 30, opacity: 0 }}
+          initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.8, delay: 0.8 }}
+          transition={{ duration: 0.3, delay: 0.4 }}
         >
           <EconomicalGamification
             currentUser={currentUser}
@@ -523,9 +519,9 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
         {/* Действия */}
         <motion.div
           className="space-y-4"
-          initial={{ y: 20, opacity: 0 }}
+          initial={{ y: 15, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.6, delay: 1.0 }}
+          transition={{ duration: 0.3, delay: 0.5 }}
         >
           {!isActive && (
             <motion.div

@@ -73,13 +73,13 @@ const plans: Plan[] = AuthService.getTariffPlans().map(plan => ({
 const additionalFeatures: AdditionalFeature[] = [
   {
     icon: Shield,
-    title: "Военное шифрование",
-    description: "AES-256 шифрование для максимальной безопасности"
+    title: "VLESS TCP протокол",
+    description: "Современный протокол для максимальной скорости и безопасности"
   },
   {
     icon: Server,
-    title: "Глобальная сеть",
-    description: "Серверы в 60+ странах для лучшего соединения"
+    title: "Серверы в 2 странах",
+    description: "Высокоскоростные серверы в Нидерландах и США"
   },
   {
     icon: Smartphone,
@@ -149,28 +149,8 @@ export function VpnPlans() {
   };
 
   return (
-    <div className="py-12">
-      <div className="text-center mb-12">
-        <motion.h2 
-          className="text-3xl md:text-4xl font-bold mb-4"
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-        >
-          <span className="bg-clip-text text-transparent bg-gradient-to-r from-indigo-300 via-purple-300 to-rose-300">
-            Выберите свой план
-          </span>
-        </motion.h2>
-        
-        <motion.p 
-          className="text-xl text-white/70 max-w-2xl mx-auto"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.2 }}
-        >
-          Все планы включают безлимитный трафик и полный доступ ко всем функциям
-        </motion.p>
-      </div>
+    <div className="py-8">
+
 
       {/* Планы */}
       <motion.div
@@ -180,24 +160,54 @@ export function VpnPlans() {
         initial="hidden"
         animate="visible"
       >
-        {plans.map((plan, _index) => (
-          <motion.div key={plan.id} variants={itemVariants}>
+        {plans.map((plan, index) => (
+          <motion.div 
+            key={plan.id} 
+            variants={itemVariants}
+            onHoverStart={() => setHoveredPlan(plan.id)}
+            onHoverEnd={() => setHoveredPlan(null)}
+            whileHover={{ y: -8, scale: 1.02 }}
+            transition={{ type: "spring", stiffness: 300, damping: 20 }}
+          >
             <Card 
               highlight={plan.highlight}
               gradient={plan.gradient}
               borderGradient={plan.borderGradient}
               badge={plan.badge || null}
               onClick={() => handlePurchase(plan)}
-              className="cursor-pointer"
+              className="cursor-pointer relative overflow-hidden group"
             >
-              <div className="flex flex-col h-full">
+              {/* Glow effect for popular plan */}
+              {plan.highlight && (
+                <motion.div
+                  className="absolute inset-0 bg-gradient-to-br from-indigo-500/20 via-purple-500/10 to-rose-500/20 rounded-2xl blur-xl"
+                  animate={{
+                    opacity: [0.3, 0.6, 0.3],
+                    scale: [1, 1.05, 1],
+                  }}
+                  transition={{
+                    duration: 3,
+                    repeat: Infinity,
+                    ease: "easeInOut"
+                  }}
+                />
+              )}
+              
+              <div className="flex flex-col h-full relative z-10">
                 {/* Icon */}
                 <motion.div
-                  className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${plan.gradient} border border-white/20 flex items-center justify-center mb-6`}
+                  className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${plan.gradient} border border-white/20 flex items-center justify-center mb-6 relative`}
                   whileHover={{ scale: 1.1, rotateY: 180 }}
                   transition={{ duration: 0.6 }}
                 >
                   <plan.icon className="w-8 h-8 text-white" />
+                  {plan.highlight && (
+                    <motion.div
+                      className="absolute inset-0 rounded-2xl bg-gradient-to-br from-indigo-400/30 to-purple-400/30"
+                      animate={{ rotate: 360 }}
+                      transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
+                    />
+                  )}
                 </motion.div>
 
                 {/* Plan Info */}
@@ -256,15 +266,39 @@ export function VpnPlans() {
                 </div>
 
                 {/* CTA Button */}
-                <Button
-                  variant={plan.highlight ? "primary" : "secondary"}
-                  className="w-full"
-                  icon={ArrowRight}
-                  onClick={() => handlePurchase(plan)}
-                  disabled={loading === plan.id}
+                <motion.div
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
                 >
-                  {loading === plan.id ? 'Обработка...' : 'Выбрать план'}
-                </Button>
+                  <Button
+                    variant={plan.highlight ? "primary" : "secondary"}
+                    className={`w-full relative overflow-hidden ${plan.highlight ? 'bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600' : ''}`}
+                    icon={loading === plan.id ? undefined : ArrowRight}
+                    onClick={() => handlePurchase(plan)}
+                    disabled={loading === plan.id}
+                  >
+                    {loading === plan.id ? (
+                      <div className="flex items-center gap-2">
+                        <motion.div
+                          className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full"
+                          animate={{ rotate: 360 }}
+                          transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                        />
+                        Обработка...
+                      </div>
+                    ) : (
+                      'Выбрать план'
+                    )}
+                    
+                    {plan.highlight && !loading && (
+                      <motion.div
+                        className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/20 to-white/0"
+                        animate={{ x: ['-100%', '100%'] }}
+                        transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
+                      />
+                    )}
+                  </Button>
+                </motion.div>
               </div>
             </Card>
           </motion.div>
@@ -272,25 +306,41 @@ export function VpnPlans() {
       </motion.div>
 
       {/* Дополнительные функции */}
-      <motion.div
-        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
-        variants={containerVariants}
-        initial="hidden"
-        animate="visible"
-      >
-        {additionalFeatures.map((feature, index) => (
-          <motion.div
-            key={index}
-            variants={itemVariants}
-            className="text-center"
-          >
-            <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center mx-auto mb-4">
-              <feature.icon className="w-6 h-6 text-indigo-400" />
-            </div>
-            <h3 className="font-semibold text-white mb-2">{feature.title}</h3>
-            <p className="text-sm text-white/60">{feature.description}</p>
-          </motion.div>
-        ))}
+      <motion.div className="mt-16">
+        <motion.h3 
+          className="text-2xl font-bold text-center mb-8 text-white"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+        >
+          Что входит во все планы
+        </motion.h3>
+        
+        <motion.div
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+        >
+          {additionalFeatures.map((feature, index) => (
+            <motion.div
+              key={index}
+              variants={itemVariants}
+              className="text-center group"
+              whileHover={{ y: -5 }}
+            >
+              <motion.div 
+                className="w-16 h-16 rounded-2xl bg-gradient-to-br from-white/[0.08] to-white/[0.02] border border-white/10 flex items-center justify-center mx-auto mb-4 group-hover:border-indigo-400/30 transition-colors"
+                whileHover={{ scale: 1.1, rotateY: 180 }}
+                transition={{ duration: 0.6 }}
+              >
+                <feature.icon className="w-8 h-8 text-indigo-400" />
+              </motion.div>
+              <h3 className="font-semibold text-white mb-2 group-hover:text-indigo-300 transition-colors">{feature.title}</h3>
+              <p className="text-sm text-white/60 leading-relaxed">{feature.description}</p>
+            </motion.div>
+          ))}
+        </motion.div>
       </motion.div>
     </div>
   );

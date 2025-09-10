@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Home, ShoppingBag, User, BarChart3 } from 'lucide-react';
+import { Home, ShoppingBag, User, BarChart3, Trophy, MessageSquare } from 'lucide-react';
 import { useTelegramWebApp } from '@/lib/telegram';
 import { useApp } from '@/lib/context';
 
@@ -11,15 +11,9 @@ export function Navigation() {
   const pathname = usePathname();
   const router = useRouter();
   const { webApp } = useTelegramWebApp();
-  const { isAdmin } = useApp();
+  const { isAdmin, isAuthenticated } = useApp();
   
   const [safeAreaBottom, setSafeAreaBottom] = useState(0);
-  const [mounted, setMounted] = useState(false);
-  
-  // Mounted state to prevent hydration mismatch
-  useEffect(() => {
-    setMounted(true);
-  }, []);
   
   // Обработка безопасной области для iOS
   useEffect(() => {
@@ -36,24 +30,59 @@ export function Navigation() {
   const getActiveTab = () => {
     if (pathname === '/') return 'home';
     if (pathname === '/shop' || pathname.startsWith('/shop/')) return 'shop';
-    if (pathname === '/account' || pathname.startsWith('/account/')) return 'account';
+    if (pathname === '/account' || pathname.startsWith('/account/') || pathname.startsWith('/settings')) return 'account';
+    if (pathname === '/rating' || pathname.startsWith('/rating/')) return 'rating';
+    if (pathname === '/reviews' || pathname.startsWith('/reviews/')) return 'reviews';
     if (pathname === '/admin' || pathname.startsWith('/admin/')) return 'admin';
     return 'home';
   };
   
   const activeTab = getActiveTab();
   
+  // Получение градиента для вкладки
+  const getTabGradient = (tabId: string) => {
+    switch (tabId) {
+      case 'account':
+        return 'bg-gradient-to-r from-blue-400 to-blue-600';
+      case 'rating':
+        return 'bg-gradient-to-r from-yellow-400 to-orange-500';
+      case 'reviews':
+        return 'bg-gradient-to-r from-purple-400 to-pink-500';
+      case 'admin':
+        return 'bg-gradient-to-r from-red-400 to-red-600';
+      case 'home':
+        return 'bg-gradient-to-r from-green-400 to-green-600';
+      case 'shop':
+        return 'bg-gradient-to-r from-indigo-400 to-indigo-600';
+      default:
+        return 'bg-gradient-to-r from-gray-400 to-gray-600';
+    }
+  };
+  
   // Навигация между страницами
   const navigate = (path: string) => {
-    if (path === 'home') router.push('/');
-    else router.push(`/${path}`);
+    if (path === 'home') {
+      router.push('/');
+    } else if (path === 'account' && !isAuthenticated) {
+      // Для неавторизованных пользователей кнопка "Аккаунт" ведет на страницу входа
+      router.push('/login');
+    } else {
+      router.push(`/${path}`);
+    }
   };
 
-  const tabs = [
+  // Определяем вкладки в зависимости от статуса авторизации
+  const tabs = isAuthenticated ? [
+    // Для авторизованных пользователей
+    { id: 'account', label: 'Аккаунт', icon: User },
+    { id: 'rating', label: 'Рейтинг', icon: Trophy },
+    { id: 'reviews', label: 'Отзывы', icon: MessageSquare },
+    ...(isAdmin ? [{ id: 'admin', label: 'Админ', icon: BarChart3 }] : [])
+  ] : [
+    // Для неавторизованных пользователей
     { id: 'home', label: 'Главная', icon: Home },
     { id: 'shop', label: 'Магазин', icon: ShoppingBag },
-    { id: 'account', label: 'Аккаунт', icon: User },
-    ...(isAdmin ? [{ id: 'admin', label: 'Админ', icon: BarChart3 }] : [])
+    { id: 'account', label: 'Аккаунт', icon: User }
   ];
 
   return (
@@ -75,22 +104,41 @@ export function Navigation() {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
               >
-                <div className="relative">
-                  <Icon className={`h-5 w-5 ${isActive ? 'text-indigo-400' : 'text-white/60'}`} />
-                  {isActive && (
-                    <motion.div 
-                      className="absolute -bottom-1 left-1/2 transform -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-indigo-400"
-                      layoutId="navIndicator"
-                    />
-                  )}
+                {/* Иконка с градиентным фоном для активной вкладки */}
+                <div className={`relative w-8 h-8 rounded-xl flex items-center justify-center transition-all ${
+                  isActive 
+                    ? getTabGradient(tab.id)
+                    : 'bg-white/5'
+                }`}>
+                  <Icon className={`h-4 w-4 transition-colors ${
+                    isActive ? 'text-white' : 'text-white/60'
+                  }`} />
                 </div>
-                <span className={`text-xs mt-1 font-medium ${isActive ? 'text-indigo-400' : 'text-white/60'}`}>
+                
+                {/* Лейбл */}
+                <span className={`text-xs mt-1 font-medium transition-colors ${
+                  isActive ? 'text-white' : 'text-white/60'
+                }`}>
                   {tab.label}
                 </span>
+                
+                {/* Активная точка */}
+                {isActive && (
+                  <motion.div
+                    className={`absolute -top-1 w-1 h-1 rounded-full ${getTabGradient(tab.id)}`}
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{ delay: 0.1 }}
+                  />
+                )}
+                
+                {/* Активный фон */}
                 {isActive && (
                   <motion.div 
-                    className="absolute inset-0 bg-white/5 backdrop-blur-sm rounded-lg -z-10"
+                    className="absolute inset-0 bg-white/10 rounded-2xl -z-10"
                     layoutId="navBackground"
+                    initial={false}
+                    transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
                   />
                 )}
               </motion.button>

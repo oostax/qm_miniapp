@@ -16,10 +16,10 @@ export default function LoginPage() {
   const [activeTab, setActiveTab] = useState('subscription');
   const [loading, setLoading] = useState<string | null>(null);
 
-  // Если пользователь уже авторизован, перенаправляем на главную
+  // Если пользователь уже авторизован, перенаправляем в личный кабинет
   useEffect(() => {
     if (isAuthenticated) {
-      router.push('/');
+      router.push('/account');
     }
   }, [isAuthenticated, router]);
 
@@ -29,7 +29,7 @@ export default function LoginPage() {
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4">
         <div className="flex flex-col items-center space-y-4">
           <Shield className="h-8 w-8 animate-pulse text-indigo-500" />
-          <p className="text-white">Перенаправление...</p>
+          <p className="text-white">Перенаправление в личный кабинет...</p>
         </div>
       </div>
     );

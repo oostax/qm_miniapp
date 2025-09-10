@@ -19,8 +19,10 @@ export interface AppContextType {
   login: (username: string, password?: string) => Promise<boolean>;
   loginBySubscriptionUrl: (subscriptionUrl: string) => Promise<boolean>;
   logout: () => Promise<void>;
+  clearLocalData: () => void;
   refreshUserData: () => Promise<void>;
   refreshSystemStats: () => Promise<void>;
+  updateUsername: (newUsername: string) => Promise<void>;
   addAdmin: (telegramId: number) => boolean;
   removeAdmin: (telegramId: number) => boolean;
   createPayment: (planId: string) => Promise<string | null>;
@@ -39,8 +41,10 @@ export const AppContext = createContext<AppContextType>({
   login: async () => false,
   loginBySubscriptionUrl: async () => false,
   logout: async () => {},
+  clearLocalData: () => {},
   refreshUserData: async () => {},
   refreshSystemStats: async () => {},
+  updateUsername: async () => {},
   addAdmin: () => false,
   removeAdmin: () => false,
   createPayment: async () => null,
@@ -114,7 +118,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const userData = await marzbanAPI.getUserSubscriptionInfo(username);
         if (userData) {
           setCurrentUser(userData);
-          console.log('[CONTEXT] Данные пользователя обновлены');
+          console.log('[CONTEXT] Данные пользователя обновлены. Трафик:', userData.used_traffic);
         }
       }
     } catch (error) {
@@ -359,9 +363,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }
           
           try {
-            const userData = await marzbanAPI.getUser(username);
+            // Получаем свежие данные пользователя
+            const userData = await marzbanAPI.getUserSubscriptionInfo(username);
             if (userData) {
               setCurrentUser(userData);
+              console.log('[LOGIN] Данные пользователя обновлены:', userData.username, 'Трафик:', userData.used_traffic);
+              
               // Сохраняем текущее имя пользователя для будущих запросов
               if (typeof window !== 'undefined') {
                 localStorage.setItem('current_username', username);
@@ -434,12 +441,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
           localStorage.setItem('marzban_token', userToken);
         }
         
-        setUserDataLoading(false);
+        // Принудительно обновляем данные пользователя после авторизации
+        try {
+          const freshUserData = await marzbanAPI.getUserSubscriptionInfo(result.user.username);
+          if (freshUserData) {
+            setCurrentUser(freshUserData);
+            console.log('[LOGIN] Данные пользователя обновлены после авторизации по ссылке:', freshUserData.used_traffic);
+          }
+        } catch (error) {
+          console.error('Error refreshing user data after subscription login:', error);
+        }
         
-        // Обновляем данные пользователя после авторизации
-        setTimeout(() => {
-          refreshUserData();
-        }, 100);
+        setUserDataLoading(false);
         
         toast.success('Авторизация по ссылке подписки успешна');
         return true;
@@ -459,12 +472,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Функция для создания платежа
   const createPayment = async (planId: string): Promise<string | null> => {
+    console.log('[CONTEXT] Создание платежа для плана:', planId);
+    console.log('[CONTEXT] Telegram User:', telegramUser);
+    
     try {
-      if (!telegramUser?.id) {
+      // Для тестирования используем фиктивный Telegram ID, если реальный недоступен
+      const testTelegramId = 123456789; // Тестовый ID
+      const actualTelegramId = telegramUser?.id || testTelegramId;
+      
+      if (!actualTelegramId) {
+        console.error('[CONTEXT] Отсутствует Telegram ID');
         toast.error('Не удалось получить Telegram ID');
         return null;
       }
       
+      if (!telegramUser?.id) {
+        console.warn('[CONTEXT] Используется тестовый Telegram ID:', testTelegramId);
+        toast.info('Режим тестирования - используется тестовый ID');
+      }
+      
+      console.log('[CONTEXT] Отправляем запрос на создание платежа...');
       const response = await fetch('/api/tribute/create-payment', {
         method: 'POST',
         headers: {
@@ -472,29 +499,69 @@ export function AppProvider({ children }: { children: ReactNode }) {
         },
         body: JSON.stringify({ 
           planId, 
-          telegramId: telegramUser.id 
+          telegramId: actualTelegramId 
         }),
       });
       
+      console.log('[CONTEXT] Статус ответа:', response.status);
       const result = await response.json();
+      console.log('[CONTEXT] Результат:', result);
       
       if (result.success && result.paymentUrl) {
+        console.log('[CONTEXT] Платеж создан успешно');
         toast.success('Платеж создан, перенаправляем на оплату...');
         return result.paymentUrl;
       } else {
+        console.error('[CONTEXT] Ошибка создания платежа:', result.error);
         toast.error(result.error || 'Ошибка создания платежа');
         return null;
       }
     } catch (error) {
-      console.error('Create payment error:', error);
+      console.error('[CONTEXT] Исключение при создании платежа:', error);
       toast.error('Произошла ошибка при создании платежа');
       return null;
     }
   };
 
-  // Функция для выхода
-  const logout = async (): Promise<void> => {
-    marzbanAPI.logout();
+  // Функция для обновления отображаемого имени пользователя
+  const updateUsername = async (newUsername: string): Promise<void> => {
+    try {
+      // Проверяем, что пользователь существует в панели Marzban
+      const response = await fetch('/api/settings/update-display-name', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ newUsername })
+      });
+
+      const result = await response.json();
+      
+      if (!result.success) {
+        throw new Error(result.error || 'Пользователь не найден');
+      }
+
+      // Обновляем имя в localStorage
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('current_username', newUsername);
+      }
+      
+      // Получаем новые данные пользователя
+      const userData = await marzbanAPI.getUserSubscriptionInfo(newUsername);
+      if (userData) {
+        setCurrentUser(userData);
+        console.log('[CONTEXT] Отображаемое имя пользователя обновлено:', newUsername);
+        toast.success('Имя пользователя обновлено');
+      }
+    } catch (error) {
+      console.error('Error updating username:', error);
+      toast.error('Ошибка обновления имени пользователя');
+      throw error;
+    }
+  };
+
+  // Функция для очистки локальных данных (для мини-приложения просмотра)
+  const clearLocalData = (): void => {
     setIsAuthenticated(false);
     setIsAdmin(false);
     setIsMainAdmin(false);
@@ -504,7 +571,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('is_admin');
       localStorage.removeItem('current_username');
+      localStorage.removeItem('marzban_token');
     }
+    toast.info('Локальные данные очищены');
+  };
+
+  // Функция для выхода (для админ-панели)
+  const logout = async (): Promise<void> => {
+    marzbanAPI.logout();
+    clearLocalData();
     toast.info('Выход выполнен');
   };
 
@@ -520,8 +595,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     login,
     loginBySubscriptionUrl,
     logout,
+    clearLocalData,
     refreshUserData,
     refreshSystemStats,
+    updateUsername,
     addAdmin,
     removeAdmin,
     createPayment,

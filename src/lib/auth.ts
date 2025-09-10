@@ -13,7 +13,7 @@ export interface TributePaymentData {
     currency: string;
     description: string;
     telegramId: number;
-    planType: '1month' | '3months' | '6months' | '1year';
+    planType: string;
     duration: number; // в днях
 }
 
@@ -23,15 +23,23 @@ export interface TributeWebhookData {
     amount: number;
     currency: string;
     metadata?: {
-        telegramId: number;
-        planType: string;
-        duration: number;
+        telegramId?: number;
+        telegram_id?: number;
+        planType?: string;
+        plan_type?: string;
+        duration?: number;
+        [key: string]: any;
     };
     user_data?: {
-        telegramId: number;
-        planType: string;
-        duration: number;
+        telegramId?: number;
+        telegram_id?: number;
+        planType?: string;
+        plan_type?: string;
+        duration?: number;
+        [key: string]: any;
     };
+    telegram_id?: number;
+    user_id?: number;
 }
 
 // Класс для новой системы авторизации
@@ -142,34 +150,72 @@ export class AuthService {
         try {
             console.log('[TRIBUTE] Создание платежа:', paymentData);
 
-            const tributeApiUrl = 'https://api.tribute.tg/api/v1/products';
-            const tributeToken = '48382648-e9fe-4d99-badf-36973e60';
+            // Маппинг планов на названия товаров в Tribute
+            const planMapping: { [key: number]: { name: string, duration: number } } = {
+                30: { name: '1 месяц', duration: 30 },
+                90: { name: '3 месяца', duration: 90 },
+                180: { name: '6 месяцев', duration: 180 },
+                365: { name: '1 год', duration: 365 }
+            };
 
-            // Создаем цифровой товар согласно документации Tribute
-            const response = await axios.post(tributeApiUrl, {
-                name: paymentData.description,
-                price: paymentData.amount,
-                currency: paymentData.currency,
-                type: 'digital', // Цифровой товар
-                webhook_url: `${process.env.NEXT_PUBLIC_API_BASE_URL}/api/tribute/webhook`,
-                metadata: {
-                    telegramId: paymentData.telegramId,
-                    planType: paymentData.planType,
-                    duration: paymentData.duration
-                }
-            }, {
+            // Определяем нужный план по длительности
+            const targetPlan = planMapping[paymentData.duration] || planMapping[30];
+            console.log('[TRIBUTE] Ищем товар для плана:', targetPlan);
+
+            const tributeToken = process.env.TRIBUTE_API_TOKEN || '48382648-e9fe-4d99-badf-36973e60';
+
+            console.log('[TRIBUTE] Получение списка товаров...');
+            console.log('[TRIBUTE] Токен:', tributeToken ? 'установлен' : 'не установлен');
+
+            // Получаем список товаров с правильным заголовком API-Key
+            console.log('[TRIBUTE] Запрос к API с Api-Key заголовком...');
+            const productsResponse = await axios.get('https://tribute.tg/api/v1/products', {
                 headers: {
-                    'Authorization': `Bearer ${tributeToken}`,
-                    'Content-Type': 'application/json'
+                    'Api-Key': tributeToken,
+                    'Accept': '*/*'
                 }
             });
 
-            if (response.data.success && response.data.data.payment_url) {
-                console.log('[TRIBUTE] Платеж создан успешно');
-                return response.data.data.payment_url;
+            console.log('[TRIBUTE] Статус ответа списка товаров:', productsResponse.status);
+            console.log('[TRIBUTE] Список товаров:', productsResponse.data);
+
+            if (!productsResponse.data.rows || productsResponse.data.rows.length === 0) {
+                console.error('[TRIBUTE] Нет доступных товаров');
+                return null;
             }
 
-            return null;
+            // Ищем товар по названию плана
+            const products = productsResponse.data.rows;
+            let targetProduct = products.find((p: any) =>
+                p.name.includes(targetPlan.name) ||
+                p.name.includes(targetPlan.name.replace(' ', ''))
+            );
+
+            if (!targetProduct && products.length > 0) {
+                console.warn('[TRIBUTE] Товар для плана', targetPlan.name, 'не найден, используем первый доступный');
+                targetProduct = products[0];
+            }
+
+            if (!targetProduct) {
+                console.error('[TRIBUTE] Нет доступных товаров');
+                return null;
+            }
+
+            console.log('[TRIBUTE] Используем товар:', targetProduct);
+
+            // Используем готовую ссылку без параметров (Tribute не поддерживает параметры в URL)
+            const paymentUrl = targetProduct.webLink;
+
+            console.log('[TRIBUTE] Ссылка на оплату создана:', paymentUrl);
+
+            // Сохраняем метаданные для обработки в webhook
+            console.log('[TRIBUTE] Метаданные для webhook:', {
+                telegramId: paymentData.telegramId,
+                planType: paymentData.planType,
+                duration: paymentData.duration
+            });
+
+            return paymentUrl;
 
         } catch (error) {
             console.error('[TRIBUTE] Ошибка создания платежа:', error);
@@ -192,12 +238,41 @@ export class AuthService {
                 return false;
             }
 
-            const metadata = webhookData.metadata || webhookData.user_data;
-            if (!metadata) {
-                console.error('[TRIBUTE] Отсутствуют метаданные в webhook');
+            const metadata = webhookData.metadata || webhookData.user_data || {};
+            console.log('[TRIBUTE] Метаданные webhook:', metadata);
+
+            // Извлекаем данные из метаданных или определяем по сумме
+            const telegramId = metadata.telegramId || metadata.telegram_id || webhookData.telegram_id || webhookData.user_id;
+            let planType = metadata.planType || metadata.plan_type;
+            let duration = metadata.duration;
+
+            // Если метаданных нет, определяем план по сумме платежа
+            if (!planType || !duration) {
+                const amount = webhookData.amount;
+                console.log('[TRIBUTE] Определяем план по сумме:', amount);
+
+                if (amount === 17900) { // 179.00 рублей
+                    planType = '1 месяц';
+                    duration = 30;
+                } else if (amount === 49900) { // 499.00 рублей
+                    planType = '3 месяца';
+                    duration = 90;
+                } else {
+                    console.warn('[TRIBUTE] Неизвестная сумма платежа:', amount);
+                    planType = '1 месяц';
+                    duration = 30;
+                }
+
+                console.log('[TRIBUTE] Определен план:', planType, 'длительность:', duration);
+            }
+
+            if (!telegramId) {
+                console.error('[TRIBUTE] Отсутствует Telegram ID в webhook данных');
+                console.error('[TRIBUTE] Полные данные webhook:', JSON.stringify(webhookData, null, 2));
                 return false;
             }
-            const { telegramId, planType, duration } = metadata;
+
+            console.log('[TRIBUTE] Обработка платежа для Telegram ID:', telegramId, 'План:', planType, 'Длительность:', duration);
 
             // Проверяем, существует ли уже пользователь
             const existingUser = await this.findUserByTelegramId(telegramId);

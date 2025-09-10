@@ -45,7 +45,7 @@ export interface UserCreate {
   expire?: number | null;
   data_limit?: number | null;
   note?: string | null;
-  status?: 'active' | 'disabled' | 'limited' | 'expired';
+  status?: 'active' | 'disabled' | 'limited' | 'expired' | 'on_hold';
 }
 
 export interface UserModify {
@@ -54,7 +54,7 @@ export interface UserModify {
   expire?: number | null;
   data_limit?: number | null;
   note?: string | null;
-  status?: 'active' | 'disabled' | 'limited' | 'expired';
+  status?: 'active' | 'disabled' | 'limited' | 'expired' | 'on_hold';
 }
 
 export interface AdminUser {
@@ -425,15 +425,32 @@ export class MarzbanAPI {
   }
 
   // Создание нового пользователя
-  async createUser(userData: UserCreate, telegramId?: number): Promise<User | null> {
+  async createUser(userData: UserCreate, telegramIdOrPassword?: number | string, password?: string): Promise<User | null> {
     try {
+      // Определяем параметры в зависимости от типа второго аргумента
+      let telegramId: number | undefined;
+      let userPassword: string | undefined;
+      
+      if (typeof telegramIdOrPassword === 'number') {
+        telegramId = telegramIdOrPassword;
+        userPassword = password;
+      } else if (typeof telegramIdOrPassword === 'string') {
+        userPassword = telegramIdOrPassword;
+      }
+
       // Если передан telegram ID, добавляем его в заметку
       if (telegramId) {
         const notePrefix = userData.note ? `${userData.note}, ` : '';
         userData.note = `${notePrefix}telegram_id:${telegramId}`;
       }
 
-      const response = await axios.post(`${API_BASE_URL}/api/user`, userData, {
+      // Подготавливаем данные для отправки
+      const requestData: any = { ...userData };
+      if (userPassword) {
+        requestData.password = userPassword;
+      }
+
+      const response = await axios.post(`${API_BASE_URL}/api/user`, requestData, {
         headers: this.getHeaders(),
       });
       return response.data;

@@ -69,7 +69,7 @@ export async function POST(request: NextRequest) {
 
     // Обновляем заметку пользователя с информацией о полученной награде
     const currentNote = currentUser.note || '';
-    const rewardNote = `reward_claimed:${achievementId}:${new Date().toISOString()}`;
+    const rewardNote = `claimed_${achievementId}`;
     updateData.note = currentNote ? `${currentNote}, ${rewardNote}` : rewardNote;
 
     // Применяем обновления
