@@ -6,7 +6,7 @@ interface DisplayNameMapping {
 }
 
 // GET /api/settings/display-names - получить все локальные отображаемые имена
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   try {
     // В реальном приложении это должно храниться в базе данных
     // Для демонстрации используем простое хранилище в памяти

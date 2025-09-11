@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AchievementStorage } from '../../../lib/achievements-storage';
 
 // GET /api/rating - получить рейтинг пользователей
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   try {
     const { marzbanAPI } = await import('../../../lib/api');
     

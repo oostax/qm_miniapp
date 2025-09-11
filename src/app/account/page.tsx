@@ -137,8 +137,9 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
     }
     
     // Затем проверяем поле displayName в объекте пользователя
-    if ((currentUser as any).displayName) {
-      return (currentUser as any).displayName;
+    const userWithDisplayName = currentUser as User & { displayName?: string };
+    if (userWithDisplayName.displayName) {
+      return userWithDisplayName.displayName;
     }
     
     // Если ничего не найдено, используем оригинальное имя

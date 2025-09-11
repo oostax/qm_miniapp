@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { marzbanAPI } from '@/lib/api';
 
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   try {
     // Авторизуемся как админ для получения статистики
     const adminUsername = process.env.NEXT_PUBLIC_ADMIN_USERNAME || 'admin2';

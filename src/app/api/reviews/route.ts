@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 // GET /api/reviews - получить список отзывов
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   try {
     const { marzbanAPI } = await import('../../../lib/api');
 

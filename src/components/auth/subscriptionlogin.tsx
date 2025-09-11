@@ -59,7 +59,10 @@ export function SubscriptionLogin() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+    await performLogin();
+  };
+
+  const performLogin = async () => {
     if (!subscriptionUrl.trim()) {
       toast.error('Введите ссылку подписки');
       return;
@@ -196,11 +199,11 @@ export function SubscriptionLogin() {
           whileTap={{ scale: 0.98 }}
         >
           <Button 
-            type="submit" 
             variant="primary"
             className="w-full relative overflow-hidden"
             disabled={isLoading || !subscriptionUrl.trim() || !isValid}
             icon={isLoading ? undefined : ArrowRight}
+            onClick={performLogin}
           >
             {isLoading ? (
               <div className="flex items-center gap-2">
