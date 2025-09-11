@@ -6,9 +6,9 @@ export interface Achievement {
   description: string;
   category: string;
   rarity: 'common' | 'rare' | 'epic' | 'legendary';
-  progress: number;
-  completed: boolean;
-  claimed: boolean;
+  progress?: number;
+  completed?: boolean;
+  claimed?: boolean;
   reward: {
     type: 'subscription_days' | 'status_points' | 'special_badge' | 'discount';
     value: number;

@@ -524,38 +524,69 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   // Функция для обновления отображаемого имени пользователя
-  const updateUsername = async (newUsername: string): Promise<void> => {
+  const updateUsername = async (newDisplayName: string): Promise<void> => {
     try {
-      // Проверяем, что пользователь существует в панели Marzban
+      if (!currentUser?.username) {
+        throw new Error('Текущий пользователь не найден');
+      }
+
+      // Обновляем отображаемое имя локально
       const response = await fetch('/api/settings/update-display-name', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ newUsername })
+        body: JSON.stringify({ 
+          currentUsername: currentUser.username,
+          newDisplayName 
+        })
       });
 
       const result = await response.json();
       
       if (!result.success) {
-        throw new Error(result.error || 'Пользователь не найден');
+        throw new Error(result.error || 'Ошибка обновления отображаемого имени');
       }
 
-      // Обновляем имя в localStorage
+      // Сохраняем отображаемое имя в localStorage
       if (typeof window !== 'undefined') {
-        localStorage.setItem('current_username', newUsername);
+        localStorage.setItem(`display_name_${currentUser.username}`, newDisplayName);
+      }
+
+      // Также сохраняем отображаемое имя в заметках пользователя Marzban для рейтинга
+      try {
+        await marzbanAPI.autoLogin(process.env.NEXT_PUBLIC_ADMIN_USERNAME || 'admin2');
+        const userData = await marzbanAPI.getUser(currentUser.username);
+        
+        if (userData) {
+          const currentNote = userData.note || '';
+          
+          // Удаляем старое отображаемое имя, если есть
+          const noteWithoutDisplayName = currentNote.replace(/display_name:[^,\n]+[,\n]?/g, '');
+          
+          // Добавляем новое отображаемое имя
+          const updatedNote = noteWithoutDisplayName 
+            ? `${noteWithoutDisplayName}, display_name:${newDisplayName}`
+            : `display_name:${newDisplayName}`;
+          
+          await marzbanAPI.updateUser(currentUser.username, { note: updatedNote });
+          console.log('[CONTEXT] Отображаемое имя сохранено в заметках Marzban для рейтинга');
+        }
+      } catch (marzbanError) {
+        console.warn('[CONTEXT] Не удалось сохранить отображаемое имя в Marzban, но локальное обновление прошло успешно:', marzbanError);
       }
       
-      // Получаем новые данные пользователя
-      const userData = await marzbanAPI.getUserSubscriptionInfo(newUsername);
-      if (userData) {
-        setCurrentUser(userData);
-        console.log('[CONTEXT] Отображаемое имя пользователя обновлено:', newUsername);
-        toast.success('Имя пользователя обновлено');
-      }
+      // Обновляем текущего пользователя с новым отображаемым именем
+      setCurrentUser(prev => prev ? {
+        ...prev,
+        displayName: newDisplayName // Добавляем поле для отображаемого имени
+      } : null);
+      
+      console.log('[CONTEXT] Отображаемое имя пользователя обновлено:', newDisplayName);
+      toast.success('Отображаемое имя обновлено в приложении');
     } catch (error) {
-      console.error('Error updating username:', error);
-      toast.error('Ошибка обновления имени пользователя');
+      console.error('Error updating display name:', error);
+      toast.error('Ошибка обновления отображаемого имени');
       throw error;
     }
   };

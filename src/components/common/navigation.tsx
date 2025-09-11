@@ -28,16 +28,25 @@ export function Navigation() {
   
   // Определение активной вкладки
   const getActiveTab = () => {
-    if (pathname === '/') return 'home';
-    if (pathname === '/shop' || pathname.startsWith('/shop/')) return 'shop';
+    // Сначала проверяем более специфичные пути
     if (pathname === '/account' || pathname.startsWith('/account/') || pathname.startsWith('/settings')) return 'account';
+    if (pathname === '/admin' || pathname.startsWith('/admin/')) return 'admin';
     if (pathname === '/rating' || pathname.startsWith('/rating/')) return 'rating';
     if (pathname === '/reviews' || pathname.startsWith('/reviews/')) return 'reviews';
-    if (pathname === '/admin' || pathname.startsWith('/admin/')) return 'admin';
+    if (pathname === '/shop' || pathname.startsWith('/shop/')) return 'shop';
+    if (pathname === '/login' || pathname.startsWith('/login/')) return 'account'; // Страница логина тоже относится к аккаунту
+    if (pathname === '/') return 'home';
+    
+    // По умолчанию возвращаем home для неизвестных путей
     return 'home';
   };
   
   const activeTab = getActiveTab();
+  
+  // Отладочная информация
+  console.log('[NAVIGATION] Текущий путь:', pathname);
+  console.log('[NAVIGATION] Активная вкладка:', activeTab);
+  console.log('[NAVIGATION] Авторизован:', isAuthenticated);
   
   // Получение градиента для вкладки
   const getTabGradient = (tabId: string) => {
@@ -61,11 +70,17 @@ export function Navigation() {
   
   // Навигация между страницами
   const navigate = (path: string) => {
+    console.log('[NAVIGATION] Переход на:', path, 'Авторизован:', isAuthenticated);
+    
     if (path === 'home') {
       router.push('/');
-    } else if (path === 'account' && !isAuthenticated) {
-      // Для неавторизованных пользователей кнопка "Аккаунт" ведет на страницу входа
-      router.push('/login');
+    } else if (path === 'account') {
+      if (isAuthenticated) {
+        router.push('/account');
+      } else {
+        // Для неавторизованных пользователей кнопка "Аккаунт" ведет на страницу входа
+        router.push('/login');
+      }
     } else {
       router.push(`/${path}`);
     }

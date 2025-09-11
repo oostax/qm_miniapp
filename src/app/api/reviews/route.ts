@@ -4,12 +4,12 @@ import { NextRequest, NextResponse } from 'next/server';
 export async function GET(request: NextRequest) {
   try {
     const { marzbanAPI } = await import('../../../lib/api');
-    
+
     try {
       // Авторизуемся как админ
       const adminUsername = process.env.NEXT_PUBLIC_ADMIN_USERNAME || 'admin2';
       await marzbanAPI.autoLogin(adminUsername);
-      
+
       // Получаем список всех пользователей для поиска отзывов
       const usersResponse = await marzbanAPI.getUsers(0, 100); // Получаем до 100 пользователей
       if (!usersResponse || !usersResponse.users || usersResponse.users.length === 0) {
@@ -18,18 +18,18 @@ export async function GET(request: NextRequest) {
           data: []
         });
       }
-      
+
       const users = usersResponse.users;
 
       // Извлекаем отзывы из заметок пользователей
       const reviews: any[] = [];
-      
+
       users.forEach(user => {
         const userNote = typeof user.note === 'string' ? user.note : '';
-        
+
         // Ищем отзывы в формате: review:rating:text:date
         const reviewMatches = userNote.match(/review:(\d):([^:]+):(\d{4}-\d{2}-\d{2})/g);
-        
+
         if (reviewMatches) {
           reviewMatches.forEach((match, index) => {
             const parts = match.split(':');
@@ -92,14 +92,43 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (text.length > 500) {
+      return NextResponse.json(
+        { success: false, error: 'Текст отзыва не должен превышать 500 символов' },
+        { status: 400 }
+      );
+    }
+
     const { marzbanAPI } = await import('../../../lib/api');
-    
+
     try {
       // Авторизуемся как админ
       const adminUsername = process.env.NEXT_PUBLIC_ADMIN_USERNAME || 'admin2';
       await marzbanAPI.autoLogin(adminUsername);
-      
-      // Получаем данные пользователя
+
+      // Проверяем, анонимный ли это пользователь
+      const isAnonymous = username.startsWith('anonymous_');
+
+      if (isAnonymous) {
+        // Для анонимных пользователей просто возвращаем успех
+        // В реальном приложении здесь можно сохранять в отдельную базу данных
+        return NextResponse.json({
+          success: true,
+          message: 'Спасибо за ваш анонимный отзыв!',
+          data: {
+            id: `${username}_${Date.now()}`,
+            username: 'Анонимный пользователь',
+            rating,
+            text,
+            date: new Date().toISOString().split('T')[0],
+            likes: 0,
+            isLiked: false,
+            reviewCount: 1
+          }
+        });
+      }
+
+      // Получаем данные пользователя (только для зарегистрированных)
       const userData = await marzbanAPI.getUser(username);
       if (!userData) {
         return NextResponse.json(
@@ -108,13 +137,24 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      // Добавляем отзыв в заметки пользователя
       const currentNote = userData.note || '';
-      const currentDate = new Date().toISOString().split('T')[0];
-      const cleanText = text.replace(/:/g, '|'); // Заменяем двоеточия чтобы не сломать формат
-      const reviewEntry = `review:${rating}:${cleanText}:${currentDate}`;
-      
-      const updatedNote = currentNote 
+
+      // Проверяем, не оставлял ли пользователь уже отзыв сегодня
+      const today = new Date().toISOString().split('T')[0];
+      const todayReviewPattern = new RegExp(`review:\\d:[^:]+:${today}`);
+
+      if (todayReviewPattern.test(currentNote)) {
+        return NextResponse.json(
+          { success: false, error: 'Вы уже оставляли отзыв сегодня. Попробуйте завтра.' },
+          { status: 400 }
+        );
+      }
+
+      // Добавляем отзыв в заметки пользователя
+      const cleanText = text.replace(/:/g, '|').replace(/\n/g, ' '); // Заменяем двоеточия и переносы строк
+      const reviewEntry = `review:${rating}:${cleanText}:${today}`;
+
+      const updatedNote = currentNote
         ? `${currentNote}\n${reviewEntry}`
         : reviewEntry;
 
@@ -123,24 +163,36 @@ export async function POST(request: NextRequest) {
         note: updatedNote
       });
 
+      // Подсчитываем количество отзывов пользователя для достижений
+      const reviewCount = (currentNote.match(/review:/g) || []).length + 1;
+      let achievementMessage = '';
+
+      // Проверяем достижения за отзывы
+      if (reviewCount === 1) {
+        achievementMessage = ' Получено достижение "Первый отзыв"!';
+      } else if (reviewCount === 5) {
+        achievementMessage = ' Получено достижение "Полезный рецензент"!';
+      }
+
       return NextResponse.json({
         success: true,
-        message: 'Отзыв успешно добавлен',
+        message: `Спасибо за ваш отзыв!${achievementMessage}`,
         data: {
           id: `${username}_${Date.now()}`,
           username,
           rating,
           text,
-          date: currentDate,
+          date: today,
           likes: 0,
-          isLiked: false
+          isLiked: false,
+          reviewCount
         }
       });
 
     } catch (error) {
       console.error('Error adding review:', error);
       return NextResponse.json(
-        { success: false, error: 'Ошибка добавления отзыва' },
+        { success: false, error: 'Ошибка добавления отзыва. Попробуйте позже.' },
         { status: 500 }
       );
     }

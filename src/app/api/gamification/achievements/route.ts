@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ACHIEVEMENTS, ACHIEVEMENT_CATEGORIES, calculateTotalRewardValue } from '../../../../lib/achievements-system';
+import { ACHIEVEMENTS, ACHIEVEMENT_CATEGORIES, calculateTotalRewardValue } from '@/lib/achievements-system';
 
 // GET /api/gamification/achievements - получить все достижения с категориями
 export async function GET(request: NextRequest) {
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
         // Если указан пользователь, добавляем реальный прогресс
         if (username) {
             // Получаем реальные данные пользователя
-            const { marzbanAPI } = await import('../../../../lib/api');
+            const { marzbanAPI } = await import('@/lib/api');
 
             try {
                 // Авторизуемся как админ
@@ -27,18 +27,56 @@ export async function GET(request: NextRequest) {
                 // Получаем данные пользователя
                 const userData = await marzbanAPI.getUser(username);
                 if (!userData) {
+                    console.error(`[ACHIEVEMENTS] User ${username} not found in Marzban`);
                     return NextResponse.json(
                         { success: false, error: 'Пользователь не найден' },
                         { status: 404 }
                     );
                 }
+                
+                console.log(`[ACHIEVEMENTS] User ${username} data:`, {
+                    created_at: userData.created_at,
+                    used_traffic: userData.used_traffic,
+                    status: userData.status,
+                    note: userData.note?.substring(0, 100) + '...' // Первые 100 символов заметки
+                });
 
-                // Вычисляем общие метрики один раз для всех достижений
-                const accountAge = userData.created_at && typeof userData.created_at === 'number'
-                    ? Math.floor((Date.now() - userData.created_at * 1000) / (1000 * 60 * 60 * 24))
-                    : 0;
-
+                // Вычисляем возраст аккаунта (дни с момента регистрации)
+                let accountAge = 0;
+                if (userData.created_at) {
+                    let createdDate: Date;
+                    
+                    if (typeof userData.created_at === 'string') {
+                        createdDate = new Date(userData.created_at);
+                    } else if (typeof userData.created_at === 'number') {
+                        // Если timestamp в секундах, конвертируем в миллисекунды
+                        createdDate = new Date(userData.created_at * 1000);
+                    } else {
+                        createdDate = new Date();
+                    }
+                    
+                    if (!isNaN(createdDate.getTime())) {
+                        accountAge = Math.floor((Date.now() - createdDate.getTime()) / (1000 * 60 * 60 * 24));
+                    }
+                }
+                
+                // Минимальный возраст 1 день
+                accountAge = Math.max(accountAge, 1);
+                
                 const usedTrafficBytes = typeof userData.used_traffic === 'number' ? userData.used_traffic : 0;
+                const userNote = typeof userData.note === 'string' ? userData.note : '';
+                
+                console.log(`[ACHIEVEMENTS] User ${username} - Account age: ${accountAge} days (created: ${userData.created_at})`);
+
+                // Проверяем, есть ли у пользователя бесконечная подписка
+                const hasInfiniteSubscription = !userData.expire || 
+                    userData.expire > 2000000000 || // Unix timestamp в секундах > 2033 год
+                    userData.expire > 2000000000000; // Unix timestamp в миллисекундах > 2033 год
+
+                console.log(`[ACHIEVEMENTS] User ${username} - Infinite subscription: ${hasInfiniteSubscription}`);
+
+                // Импортируем систему хранения достижений
+                const { AchievementStorage } = await import('@/lib/achievements-storage');
 
                 // Вычисляем реальный прогресс для каждого достижения
                 const achievementsWithProgress = filteredAchievements.map(achievement => {
@@ -49,8 +87,17 @@ export async function GET(request: NextRequest) {
                     // Вычисляем прогресс на основе типа требования
                     switch (achievement.requirements.type) {
                         case 'days_active':
-                            // Дни активности - используем предварительно вычисленный возраст аккаунта
-                            progress = Math.min(accountAge, achievement.requirements.value);
+                            // Для достижений лояльности - считаем дни с момента регистрации
+                            if (achievement.category === 'loyalty') {
+                                progress = Math.min(accountAge, achievement.requirements.value);
+                                console.log(`[ACHIEVEMENTS] Loyalty ${achievement.id}: ${progress}/${achievement.requirements.value} days (account age: ${accountAge})`);
+                            } else {
+                                // Для других категорий используем оценку активности на основе трафика
+                                const trafficGB = usedTrafficBytes / (1024 * 1024 * 1024);
+                                const estimatedActiveDays = Math.min(Math.floor(trafficGB), accountAge);
+                                progress = Math.min(estimatedActiveDays, achievement.requirements.value);
+                                console.log(`[ACHIEVEMENTS] Activity ${achievement.id}: ${progress}/${achievement.requirements.value} days (estimated from ${trafficGB.toFixed(1)} GB)`);
+                            }
                             break;
 
                         case 'traffic_gb':
@@ -60,15 +107,84 @@ export async function GET(request: NextRequest) {
                             break;
 
                         case 'consecutive_days':
-                            // Последовательные дни - используем возраст аккаунта как упрощение
-                            progress = Math.min(accountAge, achievement.requirements.value);
+                            // Последовательные дни - оценка на основе трафика (60% от активных дней)
+                            const trafficGB = usedTrafficBytes / (1024 * 1024 * 1024);
+                            const estimatedActiveDays = Math.min(Math.floor(trafficGB), accountAge);
+                            const estimatedConsecutive = Math.floor(estimatedActiveDays * 0.6);
+                            progress = Math.min(estimatedConsecutive, achievement.requirements.value);
                             break;
 
                         case 'feedback_count':
                             // Количество отзывов - проверяем в заметках пользователя
-                            const userNote = typeof userData.note === 'string' ? userData.note : '';
                             const feedbackCount = userNote.split('feedback:').length - 1;
                             progress = Math.min(feedbackCount, achievement.requirements.value);
+                            break;
+
+                        case 'night_sessions':
+                            // Ночные сессии - оценка (10% от активных дней)
+                            const nightSessions = Math.floor((Math.min(Math.floor(usedTrafficBytes / (1024 * 1024 * 1024)), accountAge)) * 0.1);
+                            progress = Math.min(nightSessions, achievement.requirements.value);
+                            break;
+
+                        case 'continuous_hours':
+                            // Непрерывные часы - оценка на основе трафика
+                            const maxHours = Math.min(Math.floor((usedTrafficBytes / (1024 * 1024 * 1024)) * 0.5), 24);
+                            progress = Math.min(maxHours, achievement.requirements.value);
+                            break;
+
+                        case 'daily_hours':
+                            // Ежедневные часы - упрощенная оценка
+                            if (achievement.requirements.condition === 'for_7_days') {
+                                const avgDailyGB = (usedTrafficBytes / (1024 * 1024 * 1024)) / Math.max(accountAge, 1);
+                                const daysWithHighUsage = avgDailyGB > 8 ? Math.min(accountAge, 7) : 0;
+                                progress = Math.min(daysWithHighUsage, 7);
+                            } else {
+                                progress = 0;
+                            }
+                            break;
+
+                        case 'total_xp':
+                            // Общий XP - вычисляем на основе трафика и достижений
+                            const trafficXP = Math.floor((usedTrafficBytes / (1024 * 1024 * 1024)) * 10); // 10 XP за ГБ
+                            const claimedAchievements = (userNote.match(/claimed_/g) || []).length;
+                            const achievementXP = claimedAchievements * 100; // 100 XP за достижение
+                            const feedbackXP = (userNote.split('feedback:').length - 1) * 50; // 50 XP за отзыв
+                            const totalXP = trafficXP + achievementXP + feedbackXP;
+                            progress = Math.min(totalXP, achievement.requirements.value);
+                            break;
+
+                        case 'detailed_feedback':
+                            // Подробные отзывы - считаем отзывы длиннее определенного размера
+                            const detailedFeedbacks = userNote.split('feedback:').slice(1).filter(feedback => 
+                                feedback.length > 50 // Считаем подробным отзыв длиннее 50 символов
+                            ).length;
+                            progress = Math.min(detailedFeedbacks, achievement.requirements.value);
+                            break;
+
+                        case 'support_helps':
+                            // Помощь в поддержке - проверяем специальные метки
+                            const supportHelps = (userNote.match(/support_help/g) || []).length;
+                            progress = Math.min(supportHelps, achievement.requirements.value);
+                            break;
+
+                        case 'beta_features':
+                            // Бета-функции - проверяем участие в тестировании
+                            const betaFeatures = (userNote.match(/beta_test/g) || []).length;
+                            progress = Math.min(betaFeatures, achievement.requirements.value);
+                            break;
+
+                        case 'perfect_month':
+                            // Идеальный месяц - проверяем непрерывное использование
+                            const perfectMonths = (userNote.match(/perfect_month/g) || []).length;
+                            progress = Math.min(perfectMonths, achievement.requirements.value);
+                            break;
+
+                        case 'achievements_percent':
+                            // Процент достижений - вычисляем на основе полученных достижений
+                            const totalAchievements = ACHIEVEMENTS.length;
+                            const completedAchievements = (userNote.match(/claimed_/g) || []).length;
+                            const achievementPercent = totalAchievements > 0 ? (completedAchievements / totalAchievements) * 100 : 0;
+                            progress = Math.min(achievementPercent, achievement.requirements.value);
                             break;
 
 
@@ -94,12 +210,22 @@ export async function GET(request: NextRequest) {
 
                     completed = progress >= achievement.requirements.value;
 
-                    // Проверяем, получена ли уже награда (в заметках пользователя)
-                    const userNoteForClaimed = typeof userData.note === 'string' ? userData.note : '';
-                    claimed = userNoteForClaimed.includes(`claimed_${achievement.id}`);
+                    // Проверяем, получена ли уже награда (используем новую систему хранения)
+                    claimed = AchievementStorage.hasAchievement(userNote, achievement.id);
+
+                    // Конвертируем награды для пользователей с бесконечной подпиской
+                    let adjustedReward = { ...achievement.reward };
+                    if (hasInfiniteSubscription && achievement.reward.type === 'subscription_days') {
+                        adjustedReward = {
+                            type: 'status_points',
+                            value: achievement.reward.value * 100, // 1 день = 100 XP
+                            description: `+${achievement.reward.value * 100} XP (вместо ${achievement.reward.value} дней)`
+                        };
+                    }
 
                     return {
                         ...achievement,
+                        reward: adjustedReward,
                         progress,
                         completed,
                         claimed

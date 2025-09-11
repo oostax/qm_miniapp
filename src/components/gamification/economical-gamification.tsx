@@ -9,8 +9,10 @@ import { AchievementsDashboard } from './achievements-dashboard';
 import { ACHIEVEMENT_CATEGORIES } from '../../lib/achievements-system';
 import { useAchievements } from '../../hooks/useAchievements';
 import { GamificationProps } from '../../types/gamification';
+import { useApp } from '../../lib/context';
 
 export function EconomicalGamification({ currentUser, onUserUpdate }: GamificationProps) {
+    const { refreshUserData } = useApp();
     const [showFeedbackModal, setShowFeedbackModal] = useState(false);
     const [achievementNotification, setAchievementNotification] = useState<{
         achievement: any | null;
@@ -65,11 +67,12 @@ export function EconomicalGamification({ currentUser, onUserUpdate }: Gamificati
                 username={currentUser?.username}
                 onClaimReward={async (achievementId: string) => {
                     if (claimAchievementReward) {
-                        const success = await claimAchievementReward(achievementId);
-                        if (success && onUserUpdate) {
-                            onUserUpdate();
+                        const result = await claimAchievementReward(achievementId);
+                        if (result.success) {
+                            // Обновляем данные пользователя для отображения новой даты подписки
+                            await refreshUserData();
                         }
-                        return success;
+                        return result.success;
                     }
                     return false;
                 }}
@@ -82,9 +85,7 @@ export function EconomicalGamification({ currentUser, onUserUpdate }: Gamificati
                 username={currentUser.username}
                 onFeedbackSubmitted={() => {
                     refreshAchievements();
-                    if (onUserUpdate) {
-                        onUserUpdate();
-                    }
+                    // Не вызываем onUserUpdate для избежания перезагрузки
                 }}
             />
 
@@ -99,9 +100,7 @@ export function EconomicalGamification({ currentUser, onUserUpdate }: Gamificati
                             const success = await claimAchievementReward(achievementNotification.achievement.id);
                             if (success) {
                                 setAchievementNotification({ achievement: null, visible: false });
-                                if (onUserUpdate) {
-                                    onUserUpdate();
-                                }
+                                // Не вызываем onUserUpdate для избежания перезагрузки
                             }
                         }
                     }}

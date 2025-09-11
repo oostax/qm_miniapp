@@ -461,7 +461,7 @@ export class MarzbanAPI {
   }
 
   // Метод для обновления информации о пользователе
-  async updateUser(username: string, userData: Partial<User>): Promise<User> {
+  async updateUser(username: string, userData: UserModify): Promise<User> {
     if (!this.isAuthenticated()) {
       throw new Error('Not authenticated');
     }

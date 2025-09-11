@@ -63,7 +63,7 @@ export default function ShopPage() {
   };
 
   return (
-    <div className="space-y-8 pb-24">
+    <div className="space-y-8 pb-32">
       <motion.div
         initial="hidden"
         animate="visible"

@@ -32,7 +32,7 @@ export default function SettingsPage() {
     // Обработчик обновления отображаемого имени
     const handleUpdateDisplayName = async () => {
         if (!formData.newDisplayName.trim()) {
-            setMessage({ type: 'error', text: 'Введите новое имя пользователя' });
+            setMessage({ type: 'error', text: 'Введите новое отображаемое имя' });
             return;
         }
 
@@ -45,10 +45,10 @@ export default function SettingsPage() {
         setMessage(null);
 
         try {
-            // Обновляем отображаемое имя в приложении
+            // Обновляем отображаемое имя локально в приложении
             await updateUsername(formData.newDisplayName);
 
-            setMessage({ type: 'success', text: 'Имя пользователя обновлено в приложении!' });
+            setMessage({ type: 'success', text: 'Отображаемое имя обновлено в приложении! Изменения видны только в этом приложении.' });
 
             // Обновляем форму
             setFormData(prev => ({
@@ -60,11 +60,11 @@ export default function SettingsPage() {
             // Возвращаемся на страницу аккаунта
             setTimeout(() => {
                 router.push('/account');
-            }, 1500);
+            }, 2000);
 
         } catch (error) {
             console.error('Error updating display name:', error);
-            setMessage({ type: 'error', text: 'Ошибка обновления имени. Проверьте, что пользователь существует в панели Marzban.' });
+            setMessage({ type: 'error', text: 'Ошибка обновления отображаемого имени.' });
         } finally {
             setSaving(false);
         }
@@ -83,7 +83,7 @@ export default function SettingsPage() {
 
     return (
         <div className="min-h-screen bg-gradient-to-br p-4">
-            <div className="max-w-md mx-auto">
+            <div className="max-w-md mx-auto pb-32">
                 {/* Заголовок */}
                 <motion.div
                     initial={{ opacity: 0, y: -20 }}
@@ -156,18 +156,21 @@ export default function SettingsPage() {
                     <div className="space-y-4">
                         <h3 className="text-lg font-medium text-white flex items-center gap-2">
                             <User className="h-5 w-5" />
-                            Обновить имя
+                            Отображаемое имя
                         </h3>
-
-                        {/* Новое имя пользователя */}
+                        {/* Новое отображаемое имя */}
                         <div>
                             <input
                                 type="text"
                                 value={formData.newDisplayName}
                                 onChange={(e) => setFormData(prev => ({ ...prev, newDisplayName: e.target.value }))}
-                                placeholder="Введите имя"
+                                placeholder="Введите отображаемое имя"
+                                maxLength={30}
                                 className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-2xl text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-transparent transition-all"
                             />
+                            <div className="text-xs text-white/50 mt-1">
+                                {formData.newDisplayName.length}/30 символов
+                            </div>
                         </div>
 
                         {/* Сообщение */}
@@ -203,7 +206,7 @@ export default function SettingsPage() {
                             ) : (
                                 <div className="flex items-center gap-2">
                                     <Save className="h-4 w-4" />
-                                    Обновить имя
+                                    Обновить отображаемое имя
                                 </div>
                             )}
                         </Button>

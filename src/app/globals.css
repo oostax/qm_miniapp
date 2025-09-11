@@ -274,4 +274,20 @@ body {
   color: transparent;
 }
 
+/* Extra small screen utilities */
+@media (min-width: 375px) {
+  .xs\:inline {
+    display: inline;
+  }
+  
+  .xs\:block {
+    display: block;
+  }
+  
+  .xs\:text-xs {
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+}
+
 

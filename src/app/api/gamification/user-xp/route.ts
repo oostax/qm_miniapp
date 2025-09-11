@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Получаем данные пользователя
-    const { marzbanAPI } = await import('../../../../lib/api');
+    const { marzbanAPI } = await import('@/lib/api');
     
     try {
       // Авторизуемся как админ
@@ -39,8 +39,12 @@ export async function GET(request: NextRequest) {
       
       // XP за достижения (из заметок пользователя)
       const userNote = typeof userData.note === 'string' ? userData.note : '';
-      const claimedAchievements = (userNote.match(/claimed_/g) || []).length;
-      const achievementXP = claimedAchievements * 100; // 100 XP за каждое достижение
+      
+      // Используем новую компактную систему хранения достижений
+      const { AchievementStorage } = await import('@/lib/achievements-storage');
+      const achievementXP = AchievementStorage.getTotalXP(userNote);
+      
+      console.log(`[USER XP] ${username} - Achievement XP: ${achievementXP}`);
       
       // XP за отзывы
       const feedbackCount = userNote.split('feedback:').length - 1;

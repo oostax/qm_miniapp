@@ -240,7 +240,7 @@ export default function Home() {
 
   // Основной контент страницы
   return (
-    <div className="space-y-6 pb-24">
+    <div className="space-y-6 pb-32">
       <div>
         <motion.div
           initial="hidden"

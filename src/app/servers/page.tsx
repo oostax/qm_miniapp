@@ -99,7 +99,7 @@ export default function ServersPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-32">
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">

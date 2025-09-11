@@ -1,39 +1,13 @@
 // Расширенная система достижений с категориями и экономикой наград
 
-export interface Achievement {
-  id: string;
-  title: string;
-  description: string;
-  category: string;
-  rarity: 'common' | 'rare' | 'epic' | 'legendary';
-  requirements: {
-    type: string;
-    value: number;
-    condition?: string;
-  };
-  reward: {
-    type: 'subscription_days' | 'status_points' | 'special_badge' | 'discount';
-    value: number;
-    description: string;
-  };
-  icon: string;
-  unlockLevel?: number;
-}
-
-export interface AchievementCategory {
-  id: string;
-  name: string;
-  description: string;
-  icon: string;
-  color: string;
-}
+import { Achievement, AchievementCategory } from '../types/gamification';
 
 // Категории достижений
 export const ACHIEVEMENT_CATEGORIES: AchievementCategory[] = [
   {
     id: 'loyalty',
     name: 'Лояльность',
-    description: 'За время использования сервиса',
+    description: 'За время с момента регистрации',
     icon: 'Clock',
     color: 'from-blue-400 to-blue-600'
   },
@@ -74,51 +48,51 @@ export const ACHIEVEMENTS: Achievement[] = [
   {
     id: 'first_week',
     title: 'Первая неделя',
-    description: 'Используйте VPN 7 дней',
+    description: '7 дней с момента регистрации',
     category: 'loyalty',
     rarity: 'common',
     requirements: { type: 'days_active', value: 7 },
-    reward: { type: 'subscription_days', value: 1, description: '+1 день подписки' },
+    reward: { type: 'subscription_days', value: 1, description: '+1 день подписки или 100 XP' },
     icon: 'Calendar'
   },
   {
     id: 'monthly_user',
     title: 'Месячный клиент',
-    description: 'Используйте VPN 30 дней',
+    description: '30 дней с момента регистрации',
     category: 'loyalty',
     rarity: 'common',
     requirements: { type: 'days_active', value: 30 },
-    reward: { type: 'subscription_days', value: 3, description: '+3 дня подписки' },
+    reward: { type: 'subscription_days', value: 3, description: '+3 дня подписки или 300 XP' },
     icon: 'Calendar'
   },
   {
     id: 'quarterly_loyalty',
     title: 'Квартальная верность',
-    description: 'Используйте VPN 90 дней',
+    description: '90 дней с момента регистрации',
     category: 'loyalty',
     rarity: 'rare',
     requirements: { type: 'days_active', value: 90 },
-    reward: { type: 'subscription_days', value: 7, description: '+7 дней подписки' },
+    reward: { type: 'subscription_days', value: 7, description: '+7 дней подписки или 700 XP' },
     icon: 'Shield'
   },
   {
     id: 'annual_legend',
     title: 'Годовая легенда',
-    description: 'Используйте VPN 365 дней',
+    description: '365 дней с момента регистрации',
     category: 'loyalty',
     rarity: 'legendary',
     requirements: { type: 'days_active', value: 365 },
-    reward: { type: 'subscription_days', value: 30, description: '+30 дней подписки' },
+    reward: { type: 'subscription_days', value: 30, description: '+30 дней подписки или 3000 XP' },
     icon: 'Crown'
   },
   {
     id: 'two_year_veteran',
     title: 'Двухлетний ветеран',
-    description: 'Используйте VPN 730 дней',
+    description: '730 дней с момента регистрации',
     category: 'loyalty',
     rarity: 'legendary',
     requirements: { type: 'days_active', value: 730 },
-    reward: { type: 'subscription_days', value: 60, description: '+60 дней подписки' },
+    reward: { type: 'subscription_days', value: 60, description: '+60 дней подписки или 6000 XP' },
     icon: 'Crown'
   },
 
@@ -256,6 +230,16 @@ export const ACHIEVEMENTS: Achievement[] = [
     requirements: { type: 'support_helps', value: 10 },
     reward: { type: 'special_badge', value: 1, description: 'Значок "Помощник"' },
     icon: 'Users'
+  },
+  {
+    id: 'newmeta_subscriber',
+    title: 'Подписчик NewMeta Studio',
+    description: 'Подпишитесь на канал NewMeta Studio в Telegram',
+    category: 'social',
+    rarity: 'common',
+    requirements: { type: 'telegram_subscription', value: 1, condition: 'newmeta_studio' },
+    reward: { type: 'subscription_days', value: 1, description: '+1 день подписки или 100 XP' },
+    icon: 'Heart'
   },
 
 

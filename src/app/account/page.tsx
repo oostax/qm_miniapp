@@ -1,14 +1,15 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApp } from '../../lib/context';
-import { Shield, AlertCircle, Settings, ChevronRight, Copy, ExternalLink } from 'lucide-react';
+import { Shield, AlertCircle, Settings, ChevronRight, Copy, ExternalLink, MessageCircle } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { formatBytes, getDaysLeft, formatDaysLeft, getDayWord } from '../../lib/utils';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 import { EconomicalGamification } from '../../components/gamification/economical-gamification';
+
 
 import { User } from '../../lib/api';
 
@@ -125,6 +126,60 @@ export default function Account() {
 function PremiumAccountPage({ currentUser }: { currentUser: User }) {
   const router = useRouter();
 
+  // Функция для получения отображаемого имени
+  const getDisplayName = (): string => {
+    // Сначала проверяем localStorage
+    if (typeof window !== 'undefined') {
+      const localDisplayName = localStorage.getItem(`display_name_${currentUser.username}`);
+      if (localDisplayName) {
+        return localDisplayName;
+      }
+    }
+    
+    // Затем проверяем поле displayName в объекте пользователя
+    if ((currentUser as any).displayName) {
+      return (currentUser as any).displayName;
+    }
+    
+    // Если ничего не найдено, используем оригинальное имя
+    return currentUser.username;
+  };
+
+  // Функция для отслеживания подписки на NewMeta Studio
+  const handleNewMetaSubscription = async () => {
+    try {
+      const response = await fetch('/api/gamification/track-subscription', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          username: currentUser.username,
+          channel: 'newmeta_studio'
+        }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        toast.success(`Достижение получено! +${result.data.xpGained} XP`);
+      } else if (result.error === 'Достижение уже получено') {
+        // Просто открываем канал, если достижение уже получено
+        window.open('https://t.me/new_metas', '_blank');
+      } else {
+        console.error('Error tracking subscription:', result.error);
+        // Все равно открываем канал
+        window.open('https://t.me/new_metas', '_blank');
+      }
+    } catch (error) {
+      console.error('Error tracking subscription:', error);
+      // В случае ошибки все равно открываем канал
+      window.open('https://t.me/new_metas', '_blank');
+    }
+  };
+  
+
+
   // Вычисляем данные пользователя
   const usedTraffic = currentUser.used_traffic ?? currentUser.data_usage ?? 0;
   const dataLimit = currentUser.data_limit ?? 0;
@@ -136,13 +191,35 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
   const daysLeft = hasInfiniteSubscription ? null : getDaysLeft((currentUser.expire || 0) * 1000);
   const isExpired = hasInfiniteSubscription ? false : (currentUser.expire ? (currentUser.expire * 1000 < Date.now()) : false);
   const isActive = currentUser.status === 'active' && !isExpired;
+  
+  // Определяем подключен ли пользователь к VPN сейчас (онлайн в последние 5 минут)
+  const isOnlineNow = currentUser.online_at ? (() => {
+    // online_at в UTC, приводим текущее время тоже к UTC
+    const onlineTime = new Date(currentUser.online_at).getTime();
+    const currentTimeLocal = new Date().getTime();
+    const timezoneOffset = new Date().getTimezoneOffset() * 60 * 1000; // смещение в мс
+    const currentTimeUTC = currentTimeLocal + timezoneOffset; // приводим к UTC
+    
+    const timeDiffMinutes = (currentTimeUTC - onlineTime) / (1000 * 60);
+    
+    console.log('Online check (fixed UTC):', {
+      onlineTime: new Date(onlineTime).toISOString(),
+      currentTimeLocal: new Date(currentTimeLocal).toISOString(),
+      currentTimeUTC: new Date(currentTimeUTC).toISOString(),
+      timezoneOffset: timezoneOffset / (1000 * 60), // в минутах
+      diffMinutes: timeDiffMinutes.toFixed(1)
+    });
+    
+    // Если разница меньше 5 минут, считаем онлайн
+    return timeDiffMinutes < 5 && timeDiffMinutes >= 0;
+  })() : false;
 
   return (
     <motion.div
       className="min-h-screen text-white"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.2 }}
+      transition={{ duration: 0.15 }}
     >
       {/* Современный header с улучшенной композицией */}
       <div className="relative overflow-hidden">
@@ -178,36 +255,39 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
 
         <motion.div
           className="relative px-6 py-10"
-          initial={{ y: 20, opacity: 0 }}
+          initial={{ y: 15, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.3, delay: 0.05 }}
+          transition={{ duration: 0.2, delay: 0.02 }}
         >
           {/* Верхняя строка - имя и настройки */}
           <div className="flex items-start justify-between mb-8">
             <motion.div
               className="space-y-3"
-              initial={{ x: -20, opacity: 0 }}
+              initial={{ x: -15, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
-              transition={{ duration: 0.3, delay: 0.1 }}
+              transition={{ duration: 0.2, delay: 0.04 }}
             >
               <motion.h1
                 className="text-4xl font-light tracking-wide bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent"
-                initial={{ scale: 0.9, opacity: 0 }}
+                initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.3, delay: 0.15 }}
+                transition={{ duration: 0.2, delay: 0.06 }}
               >
-                {currentUser.username}
+                {getDisplayName()}
               </motion.h1>
               <motion.div
                 className="flex items-center space-x-3"
-                initial={{ y: 10, opacity: 0 }}
+                initial={{ y: 8, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.3, delay: 0.2 }}
+                transition={{ duration: 0.2, delay: 0.08 }}
               >
                 <div className="flex items-center space-x-2 bg-white/5 backdrop-blur-sm border border-white/10 rounded-full px-3 py-1.5">
                   <motion.div
-                    className={`w-2 h-2 rounded-full ${isActive ? 'bg-green-400' : 'bg-red-400'}`}
-                    animate={isActive ? {
+                    className={`w-2 h-2 rounded-full ${
+                      isActive && isOnlineNow ? 'bg-green-400' : 
+                      isActive ? 'bg-yellow-400' : 'bg-red-400'
+                    }`}
+                    animate={isActive && isOnlineNow ? {
                       scale: [1, 1.2, 1],
                       opacity: [1, 0.7, 1]
                     } : {}}
@@ -218,7 +298,8 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
                     }}
                   />
                   <span className="text-white/70 text-xs font-medium tracking-wide">
-                    {isActive ? 'АКТИВЕН' : 'НЕАКТИВЕН'}
+                    {isActive && isOnlineNow ? 'ОНЛАЙН' : 
+                     isActive ? 'ОФФЛАЙН' : 'НЕАКТИВЕН'}
                   </span>
                 </div>
                 {currentUser.online_at && (
@@ -228,10 +309,16 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
                     animate={{ opacity: 1 }}
                     transition={{ delay: 1 }}
                   >
-                    Онлайн {new Date(currentUser.online_at).toLocaleTimeString('ru-RU', {
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    })}
+                    Онлайн {(() => {
+                      // Простое добавление 3 часов к UTC времени для получения МСК
+                      const onlineDate = new Date(currentUser.online_at);
+                      const moscowTime = new Date(onlineDate.getTime() + (3 * 60 * 60 * 1000));
+                      
+                      const hours = moscowTime.getHours().toString().padStart(2, '0');
+                      const minutes = moscowTime.getMinutes().toString().padStart(2, '0');
+                      
+                      return `${hours}:${minutes}`;
+                    })()}
                   </motion.div>
                 )}
               </motion.div>
@@ -240,9 +327,9 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
             {/* Кнопка настроек с улучшенным дизайном */}
             <motion.div
               className="flex flex-col items-end space-y-2"
-              initial={{ x: 20, opacity: 0 }}
+              initial={{ x: 15, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
-              transition={{ duration: 0.3, delay: 0.1 }}
+              transition={{ duration: 0.2, delay: 0.04 }}
             >
               <motion.div
                 whileHover={{ scale: 1.05, rotate: 90 }}
@@ -264,31 +351,86 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
       </div>
 
       <motion.div
-        className="px-6 pb-24 space-y-6"
-        initial={{ y: 30, opacity: 0 }}
+        className="px-6 pb-32 space-y-6"
+        initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.3, delay: 0.1 }}
+        transition={{ duration: 0.2, delay: 0.05 }}
       >
+        {/* NewMeta Studio Badge и Поддержка */}
+        <motion.div
+          className="flex flex-col items-center gap-3"
+          initial={{ y: 10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.2, delay: 0.06 }}
+        >
+          {/* NewMeta Studio Badge */}
+          <motion.button
+            onClick={handleNewMetaSubscription}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-500/20 to-purple-500/20 border border-indigo-400/30 rounded-full text-sm font-medium text-indigo-300 hover:from-indigo-500/30 hover:to-purple-500/30 hover:border-indigo-400/50 transition-all duration-300"
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+          >
+            <motion.div
+              className="w-2 h-2 bg-indigo-400 rounded-full"
+              animate={{ 
+                scale: [1, 1.2, 1],
+                opacity: [1, 0.7, 1]
+              }}
+              transition={{
+                duration: 2,
+                repeat: Infinity,
+                ease: "easeInOut"
+              }}
+            />
+            <span>NewMeta Studio</span>
+            <ExternalLink className="h-3 w-3" />
+          </motion.button>
+
+          {/* Кнопка поддержки */}
+          <motion.button
+            onClick={() => window.open('https://t.me/oostax', '_blank')}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-emerald-500/20 to-teal-500/20 border border-emerald-400/30 rounded-full text-sm font-medium text-emerald-300 hover:from-emerald-500/30 hover:to-teal-500/30 hover:border-emerald-400/50 transition-all duration-300"
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+          >
+            <motion.div
+              className="w-2 h-2 bg-emerald-400 rounded-full"
+              animate={{ 
+                scale: [1, 1.2, 1],
+                opacity: [1, 0.7, 1]
+              }}
+              transition={{
+                duration: 2.5,
+                repeat: Infinity,
+                ease: "easeInOut",
+                delay: 0.5
+              }}
+            />
+            <span>Поддержка 24/7</span>
+            <ExternalLink className="h-3 w-3" />
+          </motion.button>
+        </motion.div>
+
         {/* Основная информация о подписке */}
         <motion.div
           className="bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-sm border border-white/20 rounded-3xl p-6"
-          initial={{ scale: 0.98, opacity: 0 }}
+          initial={{ scale: 0.99, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.3, delay: 0.15 }}
+          transition={{ duration: 0.2, delay: 0.07 }}
           whileHover={{ scale: 1.01 }}
         >
           {/* Заголовок с статусом */}
           <motion.div
             className="text-center mb-6"
-            initial={{ y: 10, opacity: 0 }}
+            initial={{ y: 8, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            transition={{ duration: 0.3, delay: 0.2 }}
+            transition={{ duration: 0.2, delay: 0.09 }}
           >
             <motion.h2
               className="text-xl font-medium text-white mb-1"
-              initial={{ scale: 0.95 }}
+              initial={{ scale: 0.98 }}
               animate={{ scale: 1 }}
-              transition={{ duration: 0.3, delay: 0.25 }}
+              transition={{ duration: 0.2, delay: 0.11 }}
             >
               {hasInfiniteSubscription ? 'Безлимитная подписка' :
                 isActive ? 'Активная подписка' :
@@ -315,22 +457,22 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
           {/* Ключевые метрики */}
           <motion.div
             className="grid grid-cols-3 gap-3 mb-6"
-            initial={{ y: 10, opacity: 0 }}
+            initial={{ y: 8, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            transition={{ duration: 0.3, delay: 0.3 }}
+            transition={{ duration: 0.2, delay: 0.13 }}
           >
             <motion.div
               className="text-center p-3 bg-white/5 rounded-2xl border border-white/10 flex flex-col justify-between h-20"
-              initial={{ scale: 0.9, opacity: 0 }}
+              initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.3, delay: 0.35 }}
+              transition={{ duration: 0.2, delay: 0.15 }}
               whileHover={{ scale: 1.03, y: -1 }}
             >
               <motion.div
                 className="text-sm sm:text-base md:text-lg font-medium text-white flex-1 flex items-center justify-center"
-                initial={{ y: 5, opacity: 0 }}
+                initial={{ y: 3, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.2, delay: 0.4 }}
+                transition={{ duration: 0.15, delay: 0.17 }}
               >
                 {formatBytes(usedTraffic)}
               </motion.div>
@@ -338,16 +480,16 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
             </motion.div>
             <motion.div
               className="text-center p-3 bg-white/5 rounded-2xl border border-white/10 flex flex-col justify-between h-20"
-              initial={{ scale: 0.9, opacity: 0 }}
+              initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.3, delay: 0.4 }}
+              transition={{ duration: 0.2, delay: 0.17 }}
               whileHover={{ scale: 1.03, y: -1 }}
             >
               <motion.div
                 className="text-xl sm:text-base md:text-lg font-medium text-white flex-1 flex items-center justify-center"
-                initial={{ y: 5, opacity: 0 }}
+                initial={{ y: 3, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.2, delay: 0.45 }}
+                transition={{ duration: 0.15, delay: 0.19 }}
               >
                 {dataLimit > 0 ? formatBytes(dataLimit) : '∞'}
               </motion.div>
@@ -355,16 +497,16 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
             </motion.div>
             <motion.div
               className="text-center p-3 bg-white/5 rounded-2xl border border-white/10 flex flex-col justify-between h-20"
-              initial={{ scale: 0.9, opacity: 0 }}
+              initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.3, delay: 0.45 }}
+              transition={{ duration: 0.2, delay: 0.19 }}
               whileHover={{ scale: 1.03, y: -1 }}
             >
               <motion.div
                 className="text-xl sm:text-base md:text-lg font-medium text-white flex-1 flex items-center justify-center"
-                initial={{ y: 5, opacity: 0 }}
+                initial={{ y: 3, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.2, delay: 0.5 }}
+                transition={{ duration: 0.15, delay: 0.21 }}
               >
                 {formatDaysLeft(daysLeft, hasInfiniteSubscription)}
               </motion.div>
@@ -376,15 +518,15 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
           {dataLimit > 0 && (
             <motion.div
               className="mb-6"
-              initial={{ y: 10, opacity: 0 }}
+              initial={{ y: 8, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              transition={{ duration: 0.3, delay: 0.5 }}
+              transition={{ duration: 0.2, delay: 0.23 }}
             >
               <motion.div
                 className="flex justify-between text-sm mb-2"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ delay: 1.5 }}
+                transition={{ delay: 0.3 }}
               >
                 <span className="text-white/60">Использование</span>
                 <motion.span
@@ -393,7 +535,7 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
                     }`}
                   initial={{ scale: 0.8 }}
                   animate={{ scale: 1 }}
-                  transition={{ delay: 1.6 }}
+                  transition={{ delay: 0.35 }}
                 >
                   {Math.round(dataUsagePercent)}%
                 </motion.span>
@@ -405,7 +547,7 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
                     }`}
                   initial={{ width: 0 }}
                   animate={{ width: `${Math.min(dataUsagePercent, 100)}%` }}
-                  transition={{ duration: 0.8, delay: 0.6, ease: "easeOut" }}
+                  transition={{ duration: 0.5, delay: 0.25, ease: "easeOut" }}
                 />
               </div>
             </motion.div>
@@ -423,7 +565,7 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
               }}
               transition={{
                 scale: { duration: 2, repeat: Infinity, ease: "easeInOut" },
-                opacity: { duration: 0.5, delay: 1.8 },
+                opacity: { duration: 0.3, delay: 0.4 },
                 borderColor: { duration: 2, repeat: Infinity, ease: "easeInOut" }
               }}
             >
@@ -447,9 +589,9 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
           {currentUser.subscription_url && (
             <motion.div
               className="p-4 bg-white/5 rounded-2xl border border-white/10"
-              initial={{ y: 10, opacity: 0 }}
+              initial={{ y: 8, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              transition={{ duration: 0.3, delay: 0.6 }}
+              transition={{ duration: 0.2, delay: 0.25 }}
               whileHover={{ scale: 1.01 }}
             >
               <div className="flex justify-between items-center mb-3">
@@ -460,9 +602,9 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
               </p>
               <motion.div
                 className="flex gap-2"
-                initial={{ y: 10, opacity: 0 }}
+                initial={{ y: 8, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 2.1 }}
+                transition={{ delay: 0.3 }}
               >
                 <motion.div
                   whileHover={{ scale: 1.05 }}
@@ -501,29 +643,31 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
           )}
         </motion.div>
 
+
+
         {/* Полная функциональная система геймификации */}
         <motion.div
-          initial={{ y: 20, opacity: 0 }}
+          initial={{ y: 15, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.3, delay: 0.4 }}
+          transition={{ duration: 0.2, delay: 0.15 }}
         >
           <EconomicalGamification
             currentUser={currentUser}
             onUserUpdate={() => {
-              // Обновляем данные пользователя после получения награды
-              window.location.reload();
+              // Мягкое обновление без перезагрузки страницы
+              // Компонент сам обновит свое состояние
             }}
           />
         </motion.div>
 
         {/* Действия */}
-        <motion.div
-          className="space-y-4"
-          initial={{ y: 15, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.3, delay: 0.5 }}
-        >
-          {!isActive && (
+        {!isActive && (
+          <motion.div
+            className="space-y-4"
+            initial={{ y: 12, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ duration: 0.2, delay: 0.17 }}
+          >
             <motion.div
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
@@ -541,22 +685,8 @@ function PremiumAccountPage({ currentUser }: { currentUser: User }) {
                 </motion.div>
               </Button>
             </motion.div>
-          )}
-
-          <motion.div
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-          >
-            <Button
-              variant="outline"
-              className="w-full h-12 border-white/20 text-white hover:bg-white/5 font-light rounded-2xl"
-              onClick={() => window.open('https://t.me/oostax', '_blank')}
-            >
-              Поддержка
-              <ExternalLink className="ml-2 h-4 w-4" />
-            </Button>
           </motion.div>
-        </motion.div>
+        )}
       </motion.div>
     </motion.div>
   );

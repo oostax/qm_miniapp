@@ -1,60 +1,45 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-// POST /api/settings/update-display-name - обновление отображаемого имени в приложении
+// POST /api/settings/update-display-name - обновление отображаемого имени только локально
 export async function POST(request: NextRequest) {
   try {
-    const { newUsername } = await request.json();
+    const { currentUsername, newDisplayName } = await request.json();
 
-    if (!newUsername) {
+    if (!currentUsername || !newDisplayName) {
       return NextResponse.json(
-        { success: false, error: 'Имя пользователя обязательно для заполнения' },
+        { success: false, error: 'Необходимо указать текущее имя пользователя и новое отображаемое имя' },
         { status: 400 }
       );
     }
 
-    // Проверяем валидность имени
-    const usernameRegex = /^[a-zA-Z0-9_-]{3,20}$/;
-    if (!usernameRegex.test(newUsername)) {
+    // Проверяем валидность отображаемого имени
+    if (newDisplayName.length < 2 || newDisplayName.length > 30) {
       return NextResponse.json(
-        { success: false, error: 'Имя пользователя должно содержать 3-20 символов (буквы, цифры, _, -)' },
+        { success: false, error: 'Отображаемое имя должно содержать от 2 до 30 символов' },
         { status: 400 }
       );
     }
 
-    const { marzbanAPI } = await import('../../../../lib/api');
+    // Проверяем, что имя не содержит недопустимые символы
+    const displayNameRegex = /^[a-zA-Z0-9а-яА-Я_\-\s]{2,30}$/;
+    if (!displayNameRegex.test(newDisplayName)) {
+      return NextResponse.json(
+        { success: false, error: 'Отображаемое имя может содержать только буквы, цифры, пробелы, _ и -' },
+        { status: 400 }
+      );
+    }
+
+    // Сохраняем отображаемое имя локально (в реальном приложении - в базу данных)
+    // Для демонстрации просто возвращаем успех
     
-    try {
-      // Авторизуемся как админ для проверки существования пользователя
-      const adminUsername = process.env.NEXT_PUBLIC_ADMIN_USERNAME || 'admin2';
-      await marzbanAPI.autoLogin(adminUsername);
-      
-      // Проверяем, что пользователь существует в панели Marzban
-      const userData = await marzbanAPI.getUser(newUsername);
-      if (!userData) {
-        return NextResponse.json(
-          { success: false, error: `Пользователь "${newUsername}" не найден в панели Marzban` },
-          { status: 404 }
-        );
+    return NextResponse.json({
+      success: true,
+      message: 'Отображаемое имя обновлено локально в приложении',
+      data: {
+        marzbanUsername: currentUsername,
+        displayName: newDisplayName
       }
-
-      // Возвращаем успешный результат - мы только проверили существование
-      return NextResponse.json({
-        success: true,
-        message: 'Имя пользователя найдено в панели Marzban',
-        data: {
-          username: newUsername,
-          status: userData.status,
-          used_traffic: userData.used_traffic || 0
-        }
-      });
-
-    } catch (error) {
-      console.error('Error checking username:', error);
-      return NextResponse.json(
-        { success: false, error: `Пользователь "${newUsername}" не найден в панели Marzban` },
-        { status: 404 }
-      );
-    }
+    });
 
   } catch (error) {
     console.error('Error in update display name endpoint:', error);

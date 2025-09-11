@@ -53,7 +53,7 @@ export function getDaysLeft(expireTimestamp: number): number {
   }
   
   const now = Date.now();
-  const daysLeft = Math.ceil((expireTimestamp - now) / (24 * 60 * 60 * 1000));
+  const daysLeft = Math.floor((expireTimestamp - now) / (24 * 60 * 60 * 1000));
   return Math.max(0, daysLeft);
 }
 

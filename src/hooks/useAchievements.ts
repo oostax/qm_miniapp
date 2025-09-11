@@ -11,7 +11,7 @@ interface UseAchievementsReturn {
   error: string | null;
   refreshAchievements: () => Promise<void>;
   updateProgress: (achievementId: string, progress: number, action?: string) => Promise<void>;
-  claimReward: (achievementId: string) => Promise<boolean>;
+  claimReward: (achievementId: string) => Promise<{ success: boolean; xpGained?: number }>;
   getAchievementsByCategory: (categoryId: string) => Achievement[];
   getCompletedCount: () => number;
   getTotalRewardValue: () => number;
@@ -37,11 +37,18 @@ export function useAchievements(username?: string): UseAchievementsReturn {
       const response = await fetch(`/api/gamification/achievements?username=${username}`);
       const result = await response.json();
 
+      console.log('[ACHIEVEMENTS] API Response:', result);
+
       if (result.success) {
         setAchievements(result.data.achievements || []);
         setCategories(result.data.categories || []);
+        console.log('[ACHIEVEMENTS] Loaded:', {
+          achievements: result.data.achievements?.length || 0,
+          categories: result.data.categories?.length || 0
+        });
       } else {
         setError(result.error || 'Ошибка загрузки достижений');
+        console.error('[ACHIEVEMENTS] Error:', result.error);
       }
     } catch (err) {
       console.error('Error loading achievements:', err);
@@ -102,14 +109,14 @@ export function useAchievements(username?: string): UseAchievementsReturn {
   }, [username, achievements]);
 
   // Получение награды
-  const claimReward = useCallback(async (achievementId: string): Promise<boolean> => {
-    if (!username) return false;
+  const claimReward = useCallback(async (achievementId: string): Promise<{ success: boolean; xpGained?: number }> => {
+    if (!username) return { success: false };
 
     // Находим достижение для получения информации о награде
     const achievement = achievements.find(a => a.id === achievementId);
     if (!achievement) {
       console.error('Achievement not found:', achievementId);
-      return false;
+      return { success: false };
     }
 
     try {
@@ -137,17 +144,38 @@ export function useAchievements(username?: string): UseAchievementsReturn {
         ));
 
         toast.success(result.message || 'Награда получена!');
-        return true;
+        
+        // Вычисляем полученный XP
+        let xpGained = 0;
+        if (achievement.reward.type === 'status_points') {
+          xpGained = achievement.reward.value;
+        } else if (achievement.reward.type === 'subscription_days') {
+          // Если в сообщении есть информация о конвертации, извлекаем XP
+          const xpMatch = result.message.match(/(\d+) XP/);
+          if (xpMatch) {
+            xpGained = parseInt(xpMatch[1]);
+          } else {
+            // Если конвертации не было, XP = 0 (получены дни подписки)
+            xpGained = 0;
+          }
+        }
+        
+        // Обновляем достижения через небольшую задержку для отображения изменений
+        setTimeout(() => {
+          refreshAchievements();
+        }, 1000);
+        
+        return { success: true, xpGained };
       } else {
         toast.error(result.error || 'Ошибка получения награды');
-        return false;
+        return { success: false };
       }
     } catch (err) {
       console.error('Error claiming reward:', err);
       toast.error('Ошибка получения награды');
-      return false;
+      return { success: false };
     }
-  }, [username]);
+  }, [username, achievements, refreshAchievements]);
 
   // Получение достижений по категории
   const getAchievementsByCategory = useCallback((categoryId: string): Achievement[] => {

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Trophy, Target, Gift, TrendingUp, Star, Crown, Clock, CheckCircle, Users, Settings, Zap, Calendar, Globe, Shield } from 'lucide-react';
+import { Trophy, Target, Gift, TrendingUp, Crown, Clock, CheckCircle, Users, Settings, Zap, Calendar, Globe, Shield } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -15,7 +15,7 @@ interface AchievementsDashboardProps {
     achievements: Achievement[];
     categories: AchievementCategory[];
     loading: boolean;
-    onClaimReward: (achievementId: string) => Promise<boolean>;
+    onClaimReward: (achievementId: string) => Promise<boolean | { success: boolean; xpGained?: number }>;
     username?: string;
 }
 
@@ -35,10 +35,21 @@ export function AchievementsDashboard({
     }>({ xpGained: 0, source: 'traffic', visible: false });
     
     // Используем хук для получения полных XP данных включая трафик
-    const { xpData, loading: xpLoading } = useUserXP(username);
+    const { xpData } = useUserXP(username);
     
     // Отслеживаем изменения XP для показа уведомлений
     const [previousXP, setPreviousXP] = useState<number>(0);
+    
+    // Добавляем отладочную информацию
+    React.useEffect(() => {
+        console.log('[ACHIEVEMENTS] Dashboard data:', {
+            achievements: achievements?.length || 0,
+            categories: categories?.length || 0,
+            loading,
+            username,
+            xpData
+        });
+    }, [achievements, categories, loading, username, xpData]);
     
     React.useEffect(() => {
         if (xpData?.totalXP && previousXP > 0 && xpData.totalXP > previousXP) {
@@ -64,20 +75,12 @@ export function AchievementsDashboard({
 
     // Статистика
     const totalAchievements = achievements.length;
-    const completedAchievements = achievements.filter(a => a.completed).length;
+    const completedAchievements = achievements.filter(a => a.completed === true).length;
     const completionPercentage = totalAchievements > 0
         ? Math.round((completedAchievements / totalAchievements) * 100)
         : 0;
-    const totalRewardValue = achievements
-        .filter(a => a.completed)
-        .reduce((total, a) => {
-            if (a.reward.type === 'subscription_days') {
-                return total + a.reward.value;
-            } else if (a.reward.type === 'status_points') {
-                return total + (a.reward.value / 100);
-            }
-            return total;
-        }, 0);
+    // Расчет общей ценности наград (если понадобится в будущем)
+    // const totalRewardValue = achievements.filter(a => a.completed === true)...
 
     // Используем реальные XP данные из API включая трафик
     const totalXP = xpData?.totalXP || 0;
@@ -106,21 +109,41 @@ export function AchievementsDashboard({
 
     // Фильтрация достижений по категории
     const filteredAchievements = activeCategory === 'ready'
-        ? achievements.filter(a => a.completed && !a.claimed)
+        ? achievements.filter(a => a.completed === true && a.claimed !== true)
         : achievements.filter(a => a.category === activeCategory);
 
     // Группировка по статусу для лучшего UX
     const groupedAchievements = {
-        available: achievements.filter(a => a.completed && !a.claimed),
-        inProgress: achievements.filter(a => !a.completed),
-        claimed: achievements.filter(a => a.claimed)
+        available: achievements.filter(a => a.completed === true && a.claimed !== true),
+        inProgress: achievements.filter(a => a.completed !== true),
+        claimed: achievements.filter(a => a.claimed === true)
     };
 
     // Обработчик получения награды
     const handleClaimReward = async (achievementId: string) => {
         setClaimingReward(achievementId);
         try {
-            await onClaimReward(achievementId);
+            const result = await onClaimReward(achievementId);
+            if (result && typeof result === 'object' && 'success' in result) {
+                // Новый формат с информацией о XP
+                if (result.success && result.xpGained && result.xpGained > 0) {
+                    setXpNotification({
+                        xpGained: result.xpGained,
+                        source: 'achievement',
+                        visible: true
+                    });
+                }
+            } else if (result === true) {
+                // Старый формат - показываем базовое уведомление
+                const achievement = achievements.find(a => a.id === achievementId);
+                if (achievement && achievement.reward.type === 'status_points') {
+                    setXpNotification({
+                        xpGained: achievement.reward.value,
+                        source: 'achievement',
+                        visible: true
+                    });
+                }
+            }
         } finally {
             setClaimingReward(null);
         }
@@ -130,7 +153,7 @@ export function AchievementsDashboard({
     const renderClaimButton = (achievement: Achievement) => {
         const isClaiming = claimingReward === achievement.id;
 
-        if (achievement.claimed) {
+        if (achievement.claimed === true) {
             return (
                 <Badge className="bg-green-500/20 text-green-400 border-green-500/30 text-xs">
                     <CheckCircle className="h-3 w-3 mr-1" />
@@ -139,7 +162,7 @@ export function AchievementsDashboard({
             );
         }
 
-        if (!achievement.completed) {
+        if (achievement.completed !== true) {
             return (
                 <Badge className="bg-gray-500/20 text-gray-400 border-gray-500/30 text-xs">
                     <Clock className="h-3 w-3 mr-1" />
@@ -271,7 +294,7 @@ export function AchievementsDashboard({
                     {categories.map((category) => {
                         const CategoryIcon = getCategoryIcon(category.icon);
                         const categoryAchievements = achievements.filter(a => a.category === category.id);
-                        const categoryCompleted = categoryAchievements.filter(a => a.completed).length;
+                        const categoryCompleted = categoryAchievements.filter(a => a.completed === true).length;
 
                         return (
                             <motion.button
@@ -386,7 +409,7 @@ function AchievementCard({
     return (
         <motion.div
             className={`relative overflow-hidden bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-4 transition-all hover:bg-white/10 ${
-                achievement.completed ? 'ring-1 ring-white/20' : ''
+                achievement.completed === true ? 'ring-1 ring-white/20' : ''
             }`}
             whileHover={{ scale: 1.01 }}
             layout
@@ -406,16 +429,16 @@ function AchievementCard({
             <div className="space-y-2">
                 <div className="w-full bg-white/10 rounded-full h-2">
                     <motion.div
-                        className={`${achievement.completed ? 'bg-green-400' : 'bg-gradient-to-r from-blue-400 to-purple-400'} h-2 rounded-full`}
+                        className={`${achievement.completed === true ? 'bg-green-400' : 'bg-gradient-to-r from-blue-400 to-purple-400'} h-2 rounded-full`}
                         initial={{ width: 0 }}
-                        animate={{ width: `${Math.min(Math.max((achievement.progress / achievement.requirements.value) * 100, 0), 100)}%` }}
+                        animate={{ width: `${Math.min(Math.max(((achievement.progress || 0) / achievement.requirements.value) * 100, 0), 100)}%` }}
                         transition={{ duration: 1.2, ease: "easeOut" }}
                     />
                 </div>
 
                 <div className="flex justify-between items-center text-xs">
                     <span className="text-white/60">
-                        {Math.floor(achievement.progress)} / {achievement.requirements.value}
+                        {Math.floor(achievement.progress || 0)} / {achievement.requirements.value}
                     </span>
                     <span className="text-white/80 font-medium flex items-center gap-1">
                         <Trophy className="h-3 w-3" />

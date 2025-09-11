@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { AchievementStorage } from '../../../lib/achievements-storage';
 
 // GET /api/rating - получить рейтинг пользователей
 export async function GET(request: NextRequest) {
@@ -21,21 +22,40 @@ export async function GET(request: NextRequest) {
       
       const users = usersResponse.users;
 
-      // Обрабатываем данные пользователей для рейтинга
+      // Функция для получения отображаемого имени пользователя
+      const getDisplayName = (username: string, userNote: string): string => {
+        // Ищем отображаемое имя в заметках пользователя
+        const displayNameMatch = userNote.match(/display_name:([^,\n]+)/);
+        if (displayNameMatch && displayNameMatch[1]) {
+          return displayNameMatch[1].trim();
+        }
+        // Если отображаемое имя не найдено, используем оригинальное имя
+        return username;
+      };
+
+      // Обрабатываем данные пользователей для рейтинга с новой системой достижений
       const ratingData = users.map((user, index) => {
         const usedTrafficBytes = typeof user.used_traffic === 'number' ? user.used_traffic : 0;
         const usedTrafficGB = usedTrafficBytes / (1024 * 1024 * 1024);
         
-        // Вычисляем XP
-        const trafficXP = Math.floor(usedTrafficGB * 10);
+        // Получаем данные о достижениях из новой системы
         const userNote = typeof user.note === 'string' ? user.note : '';
-        const claimedAchievements = (userNote.match(/claimed_/g) || []).length;
-        const achievementXP = claimedAchievements * 100;
+        const achievementData = AchievementStorage.decode(userNote);
+        
+        // Получаем отображаемое имя
+        const displayName = getDisplayName(user.username, userNote);
+        
+        // Вычисляем XP по новой системе
+        const trafficXP = Math.floor(usedTrafficGB * 10); // 10 XP за ГБ
+        const achievementXP = achievementData.totalXP; // XP из достижений
+        
+        // Подсчитываем отзывы (старая система совместимости)
         const feedbackCount = userNote.split('feedback:').length - 1;
         const feedbackXP = feedbackCount * 50;
+        
         const totalXP = trafficXP + achievementXP + feedbackXP;
         
-        // Вычисляем уровень
+        // Вычисляем уровень (500 XP за уровень)
         const level = Math.floor(totalXP / 500) + 1;
         
         // Определяем ранг
@@ -49,12 +69,13 @@ export async function GET(request: NextRequest) {
         };
 
         return {
-          username: user.username,
+          username: displayName, // Используем отображаемое имя вместо оригинального
+          originalUsername: user.username, // Сохраняем оригинальное имя для внутренних нужд
           totalXP,
           level,
           rank: getRank(level),
           trafficGB: Math.round(usedTrafficGB * 100) / 100,
-          achievementsCount: claimedAchievements,
+          achievementsCount: achievementData.claimed.size,
           position: index + 1
         };
       })

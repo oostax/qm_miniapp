@@ -26,7 +26,7 @@ export default function UserPage() {
   }
 
   return (
-    <div className="container max-w-md mx-auto py-4 space-y-4">
+    <div className="container max-w-md mx-auto py-4 space-y-4 pb-32">
       <Button 
         variant="ghost" 
         className="flex items-center gap-1 mb-4" 
