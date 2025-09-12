@@ -290,4 +290,43 @@ body {
   }
 }
 
+/* Telegram WebApp specific styles */
+:root {
+  --tg-viewport-height: 100vh;
+  --tg-viewport-stable-height: 100vh;
+  --vh: 1vh;
+}
+
+/* Prevent bounce scrolling in Telegram WebApp */
+html, body {
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+/* Use Telegram viewport height when available */
+.min-h-screen {
+  min-height: 100vh;
+  min-height: var(--tg-viewport-height, 100vh);
+}
+
+/* Scrollable containers should be marked with data-scrollable */
+[data-scrollable] {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Prevent pull-to-refresh in WebApp */
+body {
+  overscroll-behavior-y: none;
+}
+
+/* Fix for iOS Safari viewport issues in Telegram */
+@supports (-webkit-touch-callout: none) {
+  .min-h-screen {
+    min-height: -webkit-fill-available;
+    min-height: var(--tg-viewport-height, -webkit-fill-available);
+  }
+}
+
 

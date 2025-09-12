@@ -141,6 +141,20 @@ export default function Home() {
     if (webApp) {
       webApp.ready();
       webApp.expand();
+      
+      // Дополнительная настройка для предотвращения сворачивания
+      const handleScroll = () => {
+        if (!webApp.isExpanded) {
+          webApp.expand();
+        }
+      };
+      
+      // Добавляем обработчик скролла
+      window.addEventListener('scroll', handleScroll, { passive: true });
+      
+      return () => {
+        window.removeEventListener('scroll', handleScroll);
+      };
     }
   }, [webApp]);
 

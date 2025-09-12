@@ -257,6 +257,12 @@ export class AuthService {
                 } else if (amount === 49900) { // 499.00 рублей
                     planType = '3 месяца';
                     duration = 90;
+                } else if (amount === 89900) { // 899.00 рублей
+                    planType = '6 месяцев';
+                    duration = 180;
+                } else if (amount === 149900) { // 1499.00 рублей
+                    planType = '1 год';
+                    duration = 365;
                 } else {
                     console.warn('[TRIBUTE] Неизвестная сумма платежа:', amount);
                     planType = '1 месяц';
@@ -284,12 +290,17 @@ export class AuthService {
                 const currentExpire = existingUser.expire || Date.now() / 1000;
                 const newExpire = Math.max(currentExpire, Date.now() / 1000) + (duration * 24 * 60 * 60);
 
-                await marzbanAPI.updateUser(existingUser.username, {
-                    expire: newExpire,
-                    status: 'active'
-                });
-
-                return true;
+                try {
+                    await marzbanAPI.updateUser(existingUser.username, {
+                        expire: newExpire,
+                        status: 'active'
+                    });
+                    console.log('[TRIBUTE] Подписка успешно продлена до:', new Date(newExpire * 1000).toISOString());
+                    return true;
+                } catch (updateError) {
+                    console.error('[TRIBUTE] Ошибка продления подписки:', updateError);
+                    return false;
+                }
             } else {
                 // Создаем нового пользователя
                 console.log('[TRIBUTE] Создание нового пользователя для Telegram ID:', telegramId);
@@ -314,13 +325,19 @@ export class AuthService {
                     }
                 };
 
-                const createdUser = await marzbanAPI.createUser(newUserData, telegramId);
+                try {
+                    const createdUser = await marzbanAPI.createUser(newUserData, telegramId);
 
-                if (createdUser) {
-                    console.log('[TRIBUTE] Пользователь создан успешно:', createdUser.username);
-                    return true;
-                } else {
-                    console.error('[TRIBUTE] Ошибка создания пользователя');
+                    if (createdUser) {
+                        console.log('[TRIBUTE] Пользователь создан успешно:', createdUser.username);
+                        console.log('[TRIBUTE] Подписка активна до:', new Date((createdUser.expire || 0) * 1000).toISOString());
+                        return true;
+                    } else {
+                        console.error('[TRIBUTE] Ошибка создания пользователя - API вернул null');
+                        return false;
+                    }
+                } catch (createError) {
+                    console.error('[TRIBUTE] Ошибка создания пользователя:', createError);
                     return false;
                 }
             }

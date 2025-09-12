@@ -35,7 +35,7 @@ export function AchievementsDashboard({
     }>({ xpGained: 0, source: 'traffic', visible: false });
     
     // Используем хук для получения полных XP данных включая трафик
-    const { xpData } = useUserXP(username);
+    const { xpData, loading: xpLoading } = useUserXP(username);
     
     // Отслеживаем изменения XP для показа уведомлений
     const [previousXP, setPreviousXP] = useState<number>(0);
@@ -189,20 +189,68 @@ export function AchievementsDashboard({
         );
     };
 
-    if (loading) {
+    if (loading || xpLoading) {
         return (
-            <div className="bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-sm border border-white/20 rounded-3xl p-6">
-                <div className="flex justify-center items-center py-12">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
+            <motion.div 
+                className="space-y-6"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.3 }}
+            >
+                {/* Скелетон для блока уровня */}
+                <div className="bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-sm border border-white/20 rounded-3xl p-6">
+                    <div className="text-center">
+                        <div className="w-16 h-16 bg-white/10 rounded-2xl mx-auto mb-4 animate-pulse"></div>
+                        <div className="h-6 bg-white/10 rounded-lg w-32 mx-auto mb-2 animate-pulse"></div>
+                        <div className="h-4 bg-white/10 rounded-lg w-20 mx-auto mb-4 animate-pulse"></div>
+                        <div className="flex justify-center gap-2 mb-4">
+                            <div className="h-6 bg-white/10 rounded-full w-16 animate-pulse"></div>
+                            <div className="h-6 bg-white/10 rounded-full w-20 animate-pulse"></div>
+                        </div>
+                        <div className="h-3 bg-white/10 rounded-full w-full animate-pulse"></div>
+                    </div>
                 </div>
-            </div>
+                
+                {/* Скелетон для блока достижений */}
+                <div className="bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-sm border border-white/20 rounded-3xl p-6">
+                    <div className="flex gap-2 mb-6">
+                        {[1, 2, 3].map(i => (
+                            <div key={i} className="h-10 bg-white/10 rounded-xl w-32 animate-pulse"></div>
+                        ))}
+                    </div>
+                    <div className="space-y-3">
+                        {[1, 2, 3].map(i => (
+                            <div key={i} className="bg-white/5 rounded-2xl p-4">
+                                <div className="flex justify-between items-start mb-3">
+                                    <div className="flex-1">
+                                        <div className="h-5 bg-white/10 rounded w-48 mb-2 animate-pulse"></div>
+                                        <div className="h-4 bg-white/10 rounded w-64 animate-pulse"></div>
+                                    </div>
+                                    <div className="h-8 bg-white/10 rounded-lg w-20 animate-pulse"></div>
+                                </div>
+                                <div className="h-2 bg-white/10 rounded-full w-full animate-pulse"></div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </motion.div>
         );
     }
 
     return (
-        <div className="space-y-6">
+        <motion.div 
+            className="space-y-6"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, ease: "easeOut" }}
+        >
             {/* Красивый блок с уровнем и статусом */}
-            <div className="bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-sm border border-white/20 rounded-3xl p-6">
+            <motion.div 
+                className="bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-sm border border-white/20 rounded-3xl p-6"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.4, delay: 0.1 }}
+            >
                 {/* Заголовок с иконкой и статусом */}
                 <div className="text-center mb-6">
                     <div className={`w-16 h-16 bg-gradient-to-br ${currentRank.color} rounded-2xl flex items-center justify-center text-white shadow-lg mx-auto mb-4`}>
@@ -271,10 +319,15 @@ export function AchievementsDashboard({
                         </motion.div>
                     </div>
                 </div>
-            </div>
+            </motion.div>
 
             {/* Основной блок достижений */}
-            <div className="bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-sm border border-white/20 rounded-3xl p-6">
+            <motion.div 
+                className="bg-gradient-to-br from-white/10 to-white/5 backdrop-blur-sm border border-white/20 rounded-3xl p-6"
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.4, delay: 0.2 }}
+            >
                 {/* Красивые вкладки по категориям */}
                 <div className="flex flex-wrap gap-2 mb-6">
                     <motion.button
@@ -385,7 +438,7 @@ export function AchievementsDashboard({
                         })()}
                     </div>
                 )}
-            </div>
+            </motion.div>
 
             {/* Уведомление о получении XP */}
             <XPNotification
@@ -394,7 +447,7 @@ export function AchievementsDashboard({
                 isVisible={xpNotification.visible}
                 onClose={() => setXpNotification(prev => ({ ...prev, visible: false }))}
             />
-        </div>
+        </motion.div>
     );
 }
 

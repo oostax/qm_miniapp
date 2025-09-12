@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { sendReviewNotificationToAdmin } from '@/lib/telegram-notifications';
 
 // GET /api/reviews - получить список отзывов
 export async function GET(_request: NextRequest) {
@@ -112,6 +113,22 @@ export async function POST(request: NextRequest) {
       if (isAnonymous) {
         // Для анонимных пользователей просто возвращаем успех
         // В реальном приложении здесь можно сохранять в отдельную базу данных
+        
+        const today = new Date().toISOString().split('T')[0];
+        
+        // Отправляем уведомление администратору об анонимном отзыве
+        try {
+          await sendReviewNotificationToAdmin({
+            username: 'Анонимный пользователь',
+            rating,
+            text,
+            date: today,
+            isAnonymous: true
+          });
+        } catch (notificationError) {
+          console.error('[REVIEWS] Ошибка отправки уведомления об анонимном отзыве:', notificationError);
+        }
+        
         return NextResponse.json({
           success: true,
           message: 'Спасибо за ваш анонимный отзыв!',
@@ -120,7 +137,7 @@ export async function POST(request: NextRequest) {
             username: 'Анонимный пользователь',
             rating,
             text,
-            date: new Date().toISOString().split('T')[0],
+            date: today,
             likes: 0,
             isLiked: false,
             reviewCount: 1
@@ -172,6 +189,20 @@ export async function POST(request: NextRequest) {
         achievementMessage = ' Получено достижение "Первый отзыв"!';
       } else if (reviewCount === 5) {
         achievementMessage = ' Получено достижение "Полезный рецензент"!';
+      }
+
+      // Отправляем уведомление администратору о новом отзыве
+      try {
+        await sendReviewNotificationToAdmin({
+          username,
+          rating,
+          text,
+          date: today,
+          isAnonymous: false
+        });
+      } catch (notificationError) {
+        console.error('[REVIEWS] Ошибка отправки уведомления о отзыве:', notificationError);
+        // Не прерываем выполнение, если уведомление не отправилось
       }
 
       return NextResponse.json({

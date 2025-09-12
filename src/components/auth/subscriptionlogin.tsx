@@ -42,7 +42,7 @@ export function SubscriptionLogin() {
       setIsValid(false);
       return;
     }
-    
+
     try {
       new URL(url);
       setIsValid(true);
@@ -74,7 +74,7 @@ export function SubscriptionLogin() {
     }
 
     setIsLoading(true);
-    
+
     try {
       const success = await loginBySubscriptionUrl(subscriptionUrl);
       if (success) {
@@ -92,28 +92,27 @@ export function SubscriptionLogin() {
     <div className="space-y-6">
       {/* Стили для переопределения автозаполнения */}
       <style jsx>{inputStyles}</style>
-      
+
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="space-y-3">
-          <label 
-            htmlFor="subscription-url" 
+          <label
+            htmlFor="subscription-url"
             className="block text-sm font-medium text-white mb-2"
           >
             Ссылка подписки
           </label>
-          
+
           <div className="relative group">
             {/* Input container with animated border */}
             <motion.div
-              className={`relative rounded-xl border-2 transition-all duration-300 overflow-hidden ${
-                isFocused 
-                  ? 'border-indigo-400 shadow-lg shadow-indigo-500/25' 
-                  : subscriptionUrl && isValid
+              className={`relative rounded-xl border-2 transition-all duration-300 overflow-hidden ${isFocused
+                ? 'border-indigo-400 shadow-lg shadow-indigo-500/25'
+                : subscriptionUrl && isValid
                   ? 'border-green-400/50'
                   : subscriptionUrl && !isValid
-                  ? 'border-red-400/50'
-                  : 'border-white/20 hover:border-white/30'
-              }`}
+                    ? 'border-red-400/50'
+                    : 'border-white/20 hover:border-white/30'
+                }`}
               whileTap={{ scale: 0.995 }}
               style={{
                 // Принудительно переопределяем стили автозаполнения
@@ -122,19 +121,17 @@ export function SubscriptionLogin() {
               }}
             >
               {/* Animated background */}
-              <div className={`absolute inset-0 rounded-xl transition-all duration-300 ${
-                isFocused 
-                  ? 'bg-indigo-500/10' 
-                  : 'bg-white/[0.05]'
-              }`} />
-              
+              <div className={`absolute inset-0 rounded-xl transition-all duration-300 ${isFocused
+                ? 'bg-indigo-500/10'
+                : 'bg-white/[0.05]'
+                }`} />
+
               {/* Icon */}
               <div className="absolute left-4 top-1/2 transform -translate-y-1/2 z-10">
-                <Link className={`w-5 h-5 transition-colors duration-300 ${
-                  isFocused ? 'text-indigo-400' : 'text-white/50'
-                }`} />
+                <Link className={`w-5 h-5 transition-colors duration-300 ${isFocused ? 'text-indigo-400' : 'text-white/50'
+                  }`} />
               </div>
-              
+
               {/* Input */}
               <input
                 id="subscription-url"
@@ -161,7 +158,7 @@ export function SubscriptionLogin() {
                 spellCheck="false"
                 data-form-type="other"
               />
-              
+
               {/* Validation icon */}
               <AnimatePresence>
                 {subscriptionUrl && (
@@ -181,9 +178,9 @@ export function SubscriptionLogin() {
               </AnimatePresence>
             </motion.div>
           </div>
-          
+
           {/* Help text */}
-          <motion.p 
+          <motion.p
             className="text-xs text-white/50 leading-relaxed"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -192,13 +189,13 @@ export function SubscriptionLogin() {
             Ссылка подписки была предоставлена вам при покупке VPN или регистрации
           </motion.p>
         </div>
-        
+
         {/* Submit button */}
         <motion.div
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
         >
-          <Button 
+          <Button
             variant="primary"
             className="w-full relative overflow-hidden"
             disabled={isLoading || !subscriptionUrl.trim() || !isValid}
@@ -218,7 +215,7 @@ export function SubscriptionLogin() {
             ) : (
               'Войти в личный кабинет'
             )}
-            
+
             {/* Button shine effect */}
             {!isLoading && subscriptionUrl && isValid && (
               <motion.div
@@ -232,7 +229,7 @@ export function SubscriptionLogin() {
       </form>
 
       {/* Example section */}
-      <motion.div 
+      <motion.div
         className="bg-white/[0.03] rounded-xl p-4 border border-white/[0.08]"
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}

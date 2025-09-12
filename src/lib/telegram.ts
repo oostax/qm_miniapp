@@ -122,9 +122,17 @@ export const useTelegramWebApp = () => {
   useEffect(() => {
     // Проверяем, запущено ли приложение в Telegram WebApp
     if (typeof window !== 'undefined' && window.Telegram?.WebApp) {
-      setWebApp(window.Telegram.WebApp);
-      window.Telegram.WebApp.ready();
-      window.Telegram.WebApp.expand();
+      const tgWebApp = window.Telegram.WebApp;
+      setWebApp(tgWebApp);
+      
+      console.log('[TELEGRAM] WebApp initialized:', {
+        version: tgWebApp.version,
+        platform: tgWebApp.platform,
+        viewportHeight: tgWebApp.viewportHeight,
+        isExpanded: tgWebApp.isExpanded
+      });
+    } else {
+      console.log('[TELEGRAM] WebApp not available, running in browser mode');
     }
   }, []);
 

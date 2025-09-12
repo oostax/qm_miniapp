@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { AuthService, TributeWebhookData } from '@/lib/auth';
+import { sendPaymentNotificationToAdmin } from '@/lib/telegram-notifications';
 import crypto from 'crypto';
 
 export async function POST(req: Request) {
@@ -67,6 +68,35 @@ export async function POST(req: Request) {
       
       if (success) {
         console.log('[TRIBUTE WEBHOOK] Webhook обработан успешно');
+        
+        // Отправляем уведомление администратору о новом платеже
+        try {
+          const telegramId = metadata.telegramId || metadata.telegram_id || webhookData.telegram_id || webhookData.user_id;
+          const amount = paymentData.amount;
+          let planType = metadata.planType || metadata.plan_type;
+          
+          // Определяем план по сумме, если не указан в метаданных
+          if (!planType) {
+            if (amount === 17900) planType = '1 месяц';
+            else if (amount === 49900) planType = '3 месяца';
+            else if (amount === 89900) planType = '6 месяцев';
+            else if (amount === 149900) planType = '1 год';
+            else planType = 'Неизвестный план';
+          }
+          
+          if (telegramId) {
+            await sendPaymentNotificationToAdmin({
+              telegramId: telegramId,
+              planType: planType,
+              amount: amount,
+              paymentId: processedData.payment_id
+            });
+          }
+        } catch (notificationError) {
+          console.error('[TRIBUTE WEBHOOK] Ошибка отправки уведомления о платеже:', notificationError);
+          // Не прерываем выполнение, если уведомление не отправилось
+        }
+        
         return NextResponse.json({ success: true });
       } else {
         console.error('[TRIBUTE WEBHOOK] Ошибка обработки webhook');
